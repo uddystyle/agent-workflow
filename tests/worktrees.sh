@@ -84,4 +84,35 @@ status=$?
 set -e
 [ "$status" -eq 2 ] || fail '入れ子の local-dir を usage error にしなかった'
 
-printf 'PASS canonical worktree helper\n'
+main_path=$(cd -P "$root/main" && pwd)
+detached="$root/detached tree"
+git -C "$root" worktree add --detach "$detached" main >/dev/null
+detached_path=$(cd -P "$detached" && pwd)
+git -C "$root" worktree lock "$root/feature"
+git -C "$root" worktree lock --reason 'test lock' "$detached"
+printf 'staged\n' >>"$feature_path/README.md"
+git -C "$feature_path" add README.md
+printf 'untracked\n' >"$detached_path/new-file"
+mkdir "$feature_path/nested"
+# Git status may refresh the index entry of a clean file with a new timestamp.
+main_index=$(git -C "$main_path" rev-parse --path-format=absolute --git-path index)
+touch -t 200001010000 "$main_path/README.md"
+index_before=$(cksum <"$main_index")
+
+inventory=$(cd "$feature_path/nested" && "$repo/dot" worktrees) || fail 'worktrees コマンドが失敗した'
+expected=$(printf 'CURRENT\tBRANCH\tCHANGES\tLOCK\tWORKTREE\n-\tmain\tclean\tunlocked\t%s\n-\t(detached)\tdirty\tlocked\t%s\n*\tfeature/test\tdirty\tlocked\t%s\n' \
+	"$main_path" "$detached_path" "$feature_path" | LC_ALL=C sort)
+[ "$(printf '%s\n' "$inventory" | LC_ALL=C sort)" = "$expected" ] || fail "worktree の一覧が想定どおりでない: $inventory"
+[ "$(cksum <"$main_index")" = "$index_before" ] || fail '一覧表示で Git indexを書き換えた'
+
+# bare root には current がなく、接続できない worktree の変更状態は不明。
+mv "$detached" "$tmp/disconnected"
+printf 'unstaged\n' >>"$main_path/README.md"
+inventory=$(cd "$root" && "$repo/dot" worktrees) || fail 'bare root から一覧を表示できなかった'
+printf '%s\n' "$inventory" | grep -Fxq -e "$(printf -- '-\tmain\tdirty\tunlocked\t%s' "$main_path")" || fail '未ステージ変更を表示しなかった'
+printf '%s\n' "$inventory" | grep -Fxq -e "$(printf -- '-\t(detached)\tunavailable\tlocked\t%s' "$detached_path")" || fail '接続できない worktree の状態が違う'
+if printf '%s\n' "$inventory" | grep -q '^\*'; then
+	fail 'bare root で current worktree を表示した'
+fi
+
+printf 'PASS canonical worktree helper and read-only worktree list\n'

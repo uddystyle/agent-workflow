@@ -406,5 +406,18 @@ else
 	bad "plannotator-tui を実行できない。./dot init を行う"
 fi
 
+# 14. Brewfile の依存が導入済みか。古い版も導入済みとして扱う。
+brewfile="$repo/packages/Brewfile"
+if command -v brew >/dev/null 2>&1; then
+	if brew_check=$(HOMEBREW_NO_AUTO_UPDATE=1 brew bundle check --no-upgrade --verbose --file="$brewfile" 2>&1); then
+		ok "Brewfile の依存は導入済み"
+	else
+		warn "Brewfile の依存に不足があるか、確認に失敗した"
+		[ -z "$brew_check" ] || printf '%s\n' "$brew_check"
+	fi
+else
+	skip "Brewfile の依存（brew が無い）"
+fi
+
 printf '\n通った %s / 気になる %s / 壊れている %s\n' "$ok_count" "$warn_count" "$bad_count"
 exit $((bad_count > 0 ? 1 : 0))

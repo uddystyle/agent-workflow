@@ -13,9 +13,10 @@ description: Git worktree を作成・再利用・一覧・削除・修復する
 ## 1. 既存の形を確認する
 
 ```sh
-git worktree list --verbose
-git status --short --branch
+python3 ~/.agents/skills/worktrees/scripts/list-worktrees.py
 ```
+
+`*` は現在の worktree。`dirty` はステージ済み・未ステージ・未追跡の変更があり、`unavailable` は変更状態を確認できないことを示す。
 
 **完了条件**: どの checkout と branch を使うかを言える。目的の worktree が既にあれば再利用する。
 canonical root でなければ、`references/canonical-root.md` を読み、既存 clone を壊さず新しい root を作る方針を確認してから進む。

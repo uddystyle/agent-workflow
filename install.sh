@@ -128,7 +128,8 @@ else
 	done < <(find "$repo/home" -type f)
 
 	plan=$(stow -n -v 2 --no-folding "${stow_runtime_ignores[@]}" -d "$repo" -t "$stow_target" home 2>&1 || true)
-	if [[ $plan == *"would cause conflicts"* ]]; then
+	# Bash 3.2 の set -u では空配列を展開できない。
+	if [[ $plan == *"would cause conflicts"* ]] && [ "${#owned_links[@]}" -gt 0 ]; then
 		for entry in "${owned_links[@]}"; do
 			ln -s "${entry#*:}" "${entry%%:*}"
 		done

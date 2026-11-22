@@ -11,7 +11,7 @@ trap 'rm -rf "$tmp"' EXIT
 doctor_repo="$tmp/doctor-repo"
 mkdir "$doctor_repo" "$doctor_repo/tests"
 cp -R "$repo/home" "$repo/packages" "$doctor_repo/"
-cp "$repo/install.sh" "$doctor_repo/install.sh"
+cp "$repo/install.sh" "$repo/dot" "$doctor_repo/"
 cp "$repo/tests/doctor.sh" "$doctor_repo/tests/doctor.sh"
 
 fail() {
@@ -25,8 +25,25 @@ printf '#!/usr/bin/env bash\nexit 0\n' >"$tmp/plannotator-tui"
 chmod +x "$tmp/plannotator-tui"
 export PLANNOTATOR_TUI_BIN="$tmp/plannotator-tui"
 
+mkdir "$tmp/brew-bin"
+cat >"$tmp/brew-bin/brew" <<'EOF'
+#!/usr/bin/env bash
+[ "$#" -eq 5 ] && [ "$1 $2 $3 $4" = 'bundle check --no-upgrade --verbose' ] &&
+    [ "${HOMEBREW_NO_AUTO_UPDATE:-}" = 1 ] || exit 2
+case "$5" in
+--file=*/packages/Brewfile) [ -r "${5#--file=}" ] || exit 2 ;;
+*) exit 2 ;;
+esac
+if [ "${BREW_CHECK_STATE:-ready}" = missing ]; then
+	printf '%s\n' 'Formula jq needs to be installed.' >&2
+	exit 1
+fi
+EOF
+chmod +x "$tmp/brew-bin/brew"
+export PATH="$tmp/brew-bin:$PATH"
+
 run_doctor() {
-	env HOME="$tmp" "$doctor_repo/tests/doctor.sh" 2>&1
+	env HOME="$tmp" bash "$doctor_repo/dot" doctor 2>&1
 }
 
 set +e
@@ -38,6 +55,11 @@ set -e
 [[ $out == *'Pi agent定義は読む道具だけを持つ'* ]] || fail '読み取り専用のagent定義を確認しなかった'
 [[ $out == *'管理対象の外部MCP serverはない'* ]] || fail '外部MCP serverが無いことを確認しなかった'
 [[ $out == *'plannotator-tui は agent から呼べる'* ]] || fail 'plannotator-tui の実行経路を確認しなかった'
+[[ $out == *'OK   Brewfile の依存は導入済み'* ]] || fail 'Brewfile の依存を確認しなかった'
+
+out=$(BREW_CHECK_STATE=missing run_doctor) || fail 'Brewfile の依存不足を BAD とした'
+[[ $out == *'WARN Brewfile の依存に不足があるか、確認に失敗した'* ]] || fail 'Brewfile の依存不足を警告しなかった'
+[[ $out == *'Formula jq needs to be installed.'* ]] || fail '不足している formula 名を表示しなかった'
 
 mkdir -p "$tmp/bad-agents"
 printf '%s\n' '---' 'name: bad' 'description: test only' 'tools: read, write' '---' >"$tmp/bad-agents/bad.md"

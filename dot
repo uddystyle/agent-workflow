@@ -2,7 +2,7 @@
 # 参考先の init / update / doctor / stow。管理対象は Herdr＋Pi に限定する。
 set -euo pipefail
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-usage() { printf 'Usage: ./dot {init|update|stow|doctor}\n'; }
+usage() { printf 'Usage: ./dot {init|update|stow|doctor|worktrees}\n'; }
 need() { command -v "$1" >/dev/null 2>&1 || { printf '必要なコマンドが無い: %s\n' "$1" >&2; exit 1; }; }
 
 # 以前配ったPi同梱subagentだけを撤去する。別管理の同居物は残す。
@@ -81,7 +81,7 @@ integrations() {
 
 case "${1:-help}" in
  help|--help|-h) usage ;;
- init|update|stow|doctor)
+ init|update|stow|doctor|worktrees)
   [ "$#" -eq 1 ] || { usage >&2; exit 2; }
   case "$1" in
    init)
@@ -111,6 +111,10 @@ case "${1:-help}" in
     ;;
    stow) stow_config ;;
    doctor) bash "$repo/tests/doctor.sh" ;;
+   worktrees)
+    need git; need python3
+    python3 "$repo/home/.agents/skills/worktrees/scripts/list-worktrees.py"
+    ;;
   esac
   ;;
  *) usage >&2; exit 2 ;;
