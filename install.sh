@@ -14,6 +14,9 @@ stow_runtime_ignores=(
 	'--ignore=^\.config/herdr/session-snapshots$'
 	'--ignore=^\.config/herdr/[^/]*\.sock(\..*)?$'
 )
+if [ "${DOT_WITH_REX:-}" != 1 ]; then
+	stow_runtime_ignores+=('--ignore=^\.config/rex($|/)')
+fi
 
 # 存在しない旧sourceも比較できる、symlinkの字面上の絶対pathを返す。
 link_path() {
@@ -33,6 +36,21 @@ link_points_to() {
 	expected=$(python3 -c 'import os,sys; print(os.path.abspath(sys.argv[1]))' "$want")
 	[ "$actual" = "$expected" ]
 }
+
+# Rex の既存設定や外部ディレクトリには触れず、既定パスにだけ配信する。
+if [ "${DOT_WITH_REX:-}" = 1 ]; then
+	rex_dest="$stow_target/.config/rex/init.lua"
+	if [ -L "$stow_target/.config" ] || [ -L "$stow_target/.config/rex" ] ||
+		{ { [ -e "$rex_dest" ] || [ -L "$rex_dest" ]; } &&
+			! link_points_to "$rex_dest" "$repo/home/.config/rex/init.lua"; }; then
+		printf 'STOP Rex 設定の配信先に実体または別管理linkがある: %s\n' "$rex_dest" >&2
+		exit 1
+	fi
+	rex_config="${REX_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/rex/init.lua}"
+	if [ "$rex_config" != "$rex_dest" ]; then
+		printf 'WARN Rex の有効な設定パスは既定の配信先と異なる。REX_CONFIG / XDG_CONFIG_HOME を確認する\n' >&2
+	fi
+fi
 
 # 削除済みskillの配信linkを、sourceが消えた後も所有元のpathで判定して撤去する。
 retired_skills=(code-review coding-standards domain-modeling grill-me grill-with-docs grilling prototype research tdd cloudflare-composition-root two-axis-review supabase-migrations decision-assisted-implementation herdr)
@@ -119,6 +137,7 @@ else
 		# runtime stateを指す既存linkも、設定linkの正規化対象にしない。
 		case "$rel" in
 		.config/herdr/session-snapshots/* | .config/herdr/*.sock | .config/herdr/*.sock.*) continue ;;
+		.config/rex/*) [ "${DOT_WITH_REX:-}" = 1 ] || continue ;;
 		esac
 		dest="$stow_target/$rel"
 		if [ -L "$dest" ] && [ "$(readlink "$dest")" = "$source" ]; then

@@ -13,7 +13,7 @@ run_install() {
 	local case_dir=$1
 	shift
 	mkdir -p "$case_dir/home"
-	env HOME="$case_dir/home" STOW_TARGET="$case_dir/home" "$@" "$repo/install.sh"
+	env HOME="$case_dir/home" STOW_TARGET="$case_dir/home" DOT_WITH_REX= REX_CONFIG= XDG_CONFIG_HOME= "$@" "$repo/install.sh"
 }
 
 expect_resolves_to() {
@@ -33,6 +33,7 @@ case_clean_and_repeat() {
 	first=$(run_install "$d" bash)
 	while IFS= read -r source; do
 		rel=${source#"$repo/home/"}
+		[[ $rel != .config/rex/* ]] || continue
 		expect_resolves_to "$d/home/$rel" "$source"
 	done < <(find "$repo/home" -type f | sort)
 	[ ! -e "$d/home/.pi/agent/skills" ] || fail 'Pi skill copyを作った'
@@ -42,6 +43,36 @@ case_clean_and_repeat() {
 	[[ $second == *'張った 0 '* ]] || fail '再実行で張り直した'
 	[[ $second == *'止めた 0'* ]] || fail '再実行で停止した'
 	passed=$((passed + 2))
+}
+
+case_rex_opt_in() {
+	local d="$tmp/rex" dest output foreign="$tmp/foreign-rex"
+	dest="$d/home/.config/rex/init.lua"
+
+	run_install "$d" bash >/dev/null
+	[ ! -e "${dest%/*}" ] || fail '既定でRex設定を配信した'
+	run_install "$d" env DOT_WITH_REX=1 bash >/dev/null
+	expect_resolves_to "$dest" "$repo/home/.config/rex/init.lua"
+	output=$(run_install "$d" env DOT_WITH_REX=1 REX_CONFIG="$d/custom.lua" bash 2>&1)
+	[[ $output == *'Rex の有効な設定パスは既定の配信先と異なる'* ]] || fail '別のRex設定パスを知らせなかった'
+	run_install "$d" bash >/dev/null
+	expect_resolves_to "$dest" "$repo/home/.config/rex/init.lua"
+
+	rm "$dest"
+	printf 'keep\n' >"$dest"
+	run_install "$d" bash >/dev/null
+	if output=$(run_install "$d" env DOT_WITH_REX=1 bash 2>&1); then
+		fail '実体Rex設定との競合で成功した'
+	fi
+	[[ $output == *'STOP Rex 設定の配信先'* ]] || fail 'Rex設定の競合を報告しなかった'
+	[ "$(<"$dest")" = keep ] || fail '実体Rex設定を変更した'
+	mv "$dest" "$foreign"
+	ln -s "$foreign" "$dest"
+	if run_install "$d" env DOT_WITH_REX=1 bash >/dev/null 2>&1; then
+		fail '別管理Rex linkとの競合で成功した'
+	fi
+	[ "$(readlink "$dest")" = "$foreign" ] || fail '別管理Rex linkを変更した'
+	passed=$((passed + 1))
 }
 
 case_legacy_shared_skill_migration() {
@@ -176,6 +207,7 @@ case_retired_links() {
 }
 
 case_clean_and_repeat
+case_rex_opt_in
 case_legacy_shared_skill_migration
 case_retired_skill_links
 case_foreign_pi_skill_blocks

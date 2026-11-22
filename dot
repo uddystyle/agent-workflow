@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 参考先の init / update / doctor / stow。管理対象は Herdr＋Pi に限定する。
+# 参考先の init / update / doctor / stow。Herdr＋Pi が既定、Rex 設定は任意。
 set -euo pipefail
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 usage() { printf 'Usage: ./dot {init|update|stow|doctor|worktrees}\n'; }
@@ -28,6 +28,41 @@ stow_config() {
  mkdir -p "$HOME/.pi/agent/skills"
  bash "$repo/install.sh"
  remove_retired_subagent
+ apply_rex_app_settings
+ setup_rex_terminfo
+}
+
+# Rex を選んだときだけ、Rex 専用の端末定義（xterm-rex）と SSH の守りを入れる。
+# どちらもマシンのパスを持つので Stow ではなく Rex が書く。~/.ssh/config に Include が1行足される。
+setup_rex_terminfo() {
+ [ "${DOT_WITH_REX:-}" = 1 ] || return 0
+ . "$repo/lib/rex-cli.sh"
+ find_rex_cli || { printf 'SKIP Rex の端末定義（rex CLI が無い）\n'; return 0; }
+ if "$REX_CLI" terminfo status 2>/dev/null | grep -q '^Ready:'; then
+  printf 'OK   Rex の端末定義は設定済み\n'
+ elif "$REX_CLI" terminfo setup >/dev/null; then
+  printf 'Rex の端末定義と SSH の守りを入れた。動いている Rex には次の再起動から効く\n'
+ else
+  printf 'rex terminfo setup が失敗した。手で実行して理由を見る\n' >&2
+  return 1
+ fi
+}
+
+# Rex を選んだときだけ、アプリ設定を defaults に書く。Rex は起動時に読むので再起動は利用者が行う。
+apply_rex_app_settings() {
+ local conf="$repo/home/.config/rex/macos-defaults.conf" key type value extra
+ [ "${DOT_WITH_REX:-}" = 1 ] && [ -r "$conf" ] || return 0
+ command -v defaults >/dev/null 2>&1 || { printf 'SKIP Rex アプリ設定（defaults が無い）\n'; return 0; }
+ while read -r key type value extra || [ -n "$key" ]; do
+  case "$key" in ''|'#'*) continue ;; esac
+  case "$type" in
+   string|int|float|bool) ;;
+   *) printf 'Rex アプリ設定の型が不明: %s\n' "$key" >&2; return 1 ;;
+  esac
+  [ -n "$value" ] && [ -z "$extra" ] || { printf 'Rex アプリ設定の形が違う: %s\n' "$key" >&2; return 1; }
+  defaults write com.superlogical.rex "$key" "-$type" "$value"
+ done <"$conf"
+ printf 'Rex アプリ設定を書いた。Rex を再起動すると反映される\n'
 }
 
 trust_brew_formulae() {

@@ -6,26 +6,39 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/repo/tests" "$tmp/repo/packages" "$tmp/repo/home/.config/herdr" "$tmp/bin" "$tmp/home" "$tmp/npm/@earendil-works/pi-coding-agent/examples/extensions/subagent"
 cp "$repo/dot" "$tmp/repo/dot"
+cp -R "$repo/lib" "$tmp/repo/lib"
 cp "$repo/packages/Brewfile" "$tmp/repo/packages/Brewfile"
 cp "$repo/packages/pi-packages.txt" "$tmp/repo/packages/pi-packages.txt"
 cp "$repo/home/.config/herdr/plugins.txt" "$tmp/repo/home/.config/herdr/plugins.txt"
 cp "$repo/home/.config/herdr/config.toml" "$tmp/repo/home/.config/herdr/config.toml"
-mkdir -p "$tmp/repo/home/.pi/agent"
+mkdir -p "$tmp/repo/home/.pi/agent" "$tmp/repo/home/.config/rex"
+cp "$repo/home/.config/rex/macos-defaults.conf" "$tmp/repo/home/.config/rex/macos-defaults.conf"
 cp "$repo/home/.pi/agent/keybindings.json" "$tmp/repo/home/.pi/agent/keybindings.json"
 printf 'export default function() {}\n' >"$tmp/npm/@earendil-works/pi-coding-agent/examples/extensions/subagent/index.ts"
 printf 'export {};\n' >"$tmp/npm/@earendil-works/pi-coding-agent/examples/extensions/subagent/agents.ts"
 for name in install.sh tests/doctor.sh; do
  printf '#!/bin/bash\nprintf "%%s\\n" "%s" >>"$CALL_LOG"\n' "$name" >"$tmp/repo/$name"
 done
-for name in brew pi herdr git npm; do
+for name in brew pi herdr git npm defaults; do
  printf '#!/bin/bash\nprintf "%%s %%s\\n" "%s" "$*" >>"$CALL_LOG"\n' "$name" >"$tmp/bin/$name"
 done
 printf 'if [ "${1:-}" = root ]; then printf "%%s\\n" "$NPM_ROOT"; fi\n' >>"$tmp/bin/npm"
 printf 'if [ "${1:-}" = ci ]; then mkdir -p "$3/node_modules"; fi\n' >>"$tmp/bin/npm"
 printf 'if [ "${FAIL_BREW:-}" = 1 ]; then exit 1; fi\n' >>"$tmp/bin/brew"
 printf 'if [[ "$*" == *"status --porcelain"* ]] && [ "${DIRTY_REPO:-}" = 1 ]; then printf " M file\\n"; fi\n' >>"$tmp/bin/git"
-chmod +x "$tmp/bin/"*
-export HOME="$tmp/home" PATH="$tmp/bin:$PATH" CALL_LOG="$tmp/calls" NPM_ROOT="$tmp/npm"
+# 偽の rex。端末定義の状態は REX_TERMINFO_READY で替える。実際の Rex には触れない。
+mkdir -p "$tmp/rex-bin"
+cat >"$tmp/rex-bin/rex" <<'EOF'
+#!/bin/bash
+printf 'rex %s\n' "$*" >>"$CALL_LOG"
+case "$*" in
+ version) printf 'rex 0.1.0-preview.fixture\n' ;;
+ 'terminfo status') [ "${REX_TERMINFO_READY:-}" = 1 ] && printf 'Ready: fixture\n' ;;
+esac
+exit 0
+EOF
+chmod +x "$tmp/bin/"* "$tmp/rex-bin/rex"
+export HOME="$tmp/home" PATH="$tmp/bin:$PATH" CALL_LOG="$tmp/calls" NPM_ROOT="$tmp/npm" REX_BIN_DIR="$tmp/rex-bin" REX_APP_PATH="$tmp/no-rex-app"
 # 取得先は一時HOMEの下へ置く。利用者のXDG_DATA_HOMEへ偽のcheckoutを作らない。
 unset XDG_DATA_HOME
 run() { bash "$tmp/repo/dot" "$@"; }
@@ -65,6 +78,20 @@ PY
 : >"$CALL_LOG"
 run stow >/dev/null
 ! grep -Eq '^(brew|pi|herdr) ' "$CALL_LOG" || fail 'stow installed or updated dependencies'
+! grep -q '^defaults ' "$CALL_LOG" || fail 'stow wrote Rex app settings without DOT_WITH_REX'
+! grep -q '^rex ' "$CALL_LOG" || fail 'stow touched Rex without DOT_WITH_REX'
+: >"$CALL_LOG"
+DOT_WITH_REX=1 run stow >/dev/null
+grep -qx 'defaults write com.superlogical.rex Workspace.showsKeySequenceHints -bool true' "$CALL_LOG" || fail 'Rex key sequence hints not written'
+[ "$(grep -c '^defaults ' "$CALL_LOG")" -eq 1 ] || fail 'unexpected Rex app settings written'
+grep -qx 'rex terminfo setup' "$CALL_LOG" || fail 'Rex terminfo not set up when missing'
+: >"$CALL_LOG"
+REX_TERMINFO_READY=1 DOT_WITH_REX=1 run stow >/dev/null
+grep -qx 'rex terminfo status' "$CALL_LOG" || fail 'Rex terminfo status not checked'
+! grep -qx 'rex terminfo setup' "$CALL_LOG" || fail 'Rex terminfo set up again while ready'
+printf 'Workspace.bad  color  red\n' >>"$tmp/repo/home/.config/rex/macos-defaults.conf"
+if DOT_WITH_REX=1 run stow >/dev/null 2>&1; then fail 'unknown Rex app setting type accepted'; fi
+cp "$repo/home/.config/rex/macos-defaults.conf" "$tmp/repo/home/.config/rex/macos-defaults.conf"
 run doctor >/dev/null
 grep -q '^tests/doctor.sh$' "$CALL_LOG" || fail 'doctor not dispatched'
 printf '{}\n' >"$HOME/.pi/agent/settings.json"

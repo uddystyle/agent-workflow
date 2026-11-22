@@ -73,6 +73,8 @@ done
 if [ -d "$repo/home" ]; then
 	while IFS= read -r f; do
 		rel=${f#"$repo"/home/}
+		# Rex は任意配信。後段で実際に使われる設定を診断する。
+		[[ $rel != .config/rex/* ]] || continue
 		dest="$HOME/$rel"
 		if [ ! -e "$dest" ]; then
 			bad "$rel が張られていない。./install.sh を走らせる"
@@ -417,6 +419,52 @@ if command -v brew >/dev/null 2>&1; then
 	fi
 else
 	skip "Brewfile の依存（brew が無い）"
+fi
+
+# 15. Rex は任意。config check は CLI 内で読み込むだけで reload はしない。
+# CLI の探し方は dot と共有する。canonical root の正本ではなく、このスクリプトの隣の lib を読む。
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/lib/rex-cli.sh"
+rex_app="${REX_APP_PATH:-/Applications/Rex Beta.app}"
+find_rex_cli || true
+rex_cli=$REX_CLI
+if [ -d "$rex_app" ]; then
+	ok "Rex Beta アプリは導入済み"
+else
+	skip "Rex Beta アプリ（見つからない）"
+fi
+if [ -n "$rex_cli" ]; then
+	ok "Rex CLI は実行できる"
+elif [ "$REX_CLI_UNVERIFIED" = yes ] || [ -d "$rex_app" ]; then
+	warn "Rex CLI を確認できない。Rex の CLI 配置を確認する"
+else
+	skip "Rex CLI（見つからない）"
+fi
+
+rex_config="${REX_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/rex/init.lua}"
+if [ ! -e "$rex_config" ] && [ ! -L "$rex_config" ]; then
+	if [ -n "${REX_CONFIG:-}" ]; then
+		warn "REX_CONFIG が指定した Rex 設定が見つからない"
+	else
+		skip "Rex 設定（未配置）"
+	fi
+elif [ ! -f "$rex_config" ] || [ ! -r "$rex_config" ]; then
+	warn "Rex 設定を読めない。init.lua の配置を確認する"
+elif [ -z "$rex_cli" ]; then
+	skip "Rex 設定の検査（CLI が無い）"
+elif "$rex_cli" config check -- "$rex_config" >/dev/null 2>&1; then
+	ok "Rex 設定を読み込める"
+else
+	warn "Rex 設定を読み込めない。rex config check で確認する"
+fi
+
+# 16. Rex の端末定義（xterm-rex と SSH の守り）。rex terminfo status は読むだけ。
+#     動いている Rex サーバーは起動時の環境で TERM を決めるので、設定後の初回は Rex の再起動で効く。
+if [ -z "$rex_cli" ]; then
+	skip "Rex の端末定義（CLI が無い）"
+elif "$rex_cli" terminfo status 2>/dev/null | grep -q '^Ready:'; then
+	ok "Rex の端末定義と SSH の守りは設定済み"
+else
+	warn "Rex の端末定義が無い。DOT_WITH_REX=1 ./dot stow で設定する"
 fi
 
 printf '\n通った %s / 気になる %s / 壊れている %s\n' "$ok_count" "$warn_count" "$bad_count"

@@ -53,7 +53,7 @@ Pi は npm のグローバル導入を前提にする。他の導入経路で同
 | `./dot init` | 依存導入と初期構築（ネットワーク・HOME への変更あり） |
 | `./dot update` | clean な repo を fast-forward、管理依存と Pi packages を更新し、再配信 |
 | `./dot stow` | 導入済みの設定とskillを再配信。依存導入・更新なし |
-| `./dot doctor` | 配信・観点定義・連携・Pi default modelのcatalog整合性・Brewfileの依存不足を診断 |
+| `./dot doctor` | 配信・観点定義・連携・Pi default model・Brewfile の依存・任意の Rex 設定を診断 |
 | `./dot worktrees` | 呼び出し元の Git repo の worktree を一覧する。現在地、ブランチ、未コミットの変更、ロック状態を表示 |
 
 `install.sh` は低水準の配信処理として残す。`dot` は既定の `~/.pi/agent` 配置を対象とする。
@@ -99,6 +99,7 @@ bash ./tests/herdr-opencode-lifecycle.sh # 導入済みV2連携へ模擬イベ�
 ./tests/doctor.sh        # 現場が想定どおりか
 ./tests/doctor-integration.sh # doctor の隔離検査
 ./tests/worktrees.sh          # canonical worktree helper を隔離して確かめる
+bash ./tests/rex-session.sh   # Pi の Rex 連携の拡張を偽の rex で確かめる
 ```
 
 前者は一時ディレクトリだけを使い、`install.sh` の受入条件を確認する。
@@ -130,6 +131,36 @@ model-invoked／manual-onlyとrouterの規律は`home/.agents/skills/writing-for
 
 `/parallel-review` は退役した。旧配信リンクは `install.sh` が所有元を確認して撤去する。
 
+
+### Rex で Pi を使う（任意）
+
+Rex を既に使っている場合は Herdr の代わりに選べる。Rex アプリ・CLI・skill はこの repo では導入・更新しない。
+`./dot doctor` は Rex Beta、CLI、設定を別々に診断し、Rex が無くても失敗しない。
+
+最小キーマップを使う場合だけ `DOT_WITH_REX=1 ./dot stow` を実行し、Rex で設定を手動再読込する。
+`home/.config/rex/init.lua` が `~/.config/rex/init.lua` に張られる。既存設定は上書きしない。
+`REX_CONFIG` や `XDG_CONFIG_HOME` で別の場所を選んでいる場合は、その設定が引き続き使われる。
+通常の `dot stow` は新たに Rex を配信せず、配信済みリンクも外さない。
+
+`Ctrl+;` の次に `c` でタブ作成、`n` / `p` でタブ切替、`v` / `s` で右／下に分割、
+矢印で pane 移動、`z` でズーム、`r` で設定再読込。 `Ctrl+;` を続けて押すと端末へそのキーを送る。
+`Ctrl+;` → `Shift+R` で pane のリサイズモードに入り、矢印で調整、`=` で等分、`Esc` で終了する。
+`DOT_WITH_REX=1 ./dot stow` は `home/.config/rex/macos-defaults.conf` の Rex アプリ設定も `defaults write` で書く。
+今は `Ctrl+;` の後に続きのキーの一覧を出す設定だけで、Rex の再起動で反映される。
+同じ入口で、未設定なら `rex terminfo setup` も実行する。Rex 専用の端末定義（`TERM=xterm-rex`）と、SSH 先では
+`xterm-256color` に戻す守りが入り、`~/.ssh/config` に `Include` が1行足される。動いている Rex は起動時の環境で
+`TERM` を決めるので、新しいタブに効くのは次の再起動から。`./dot doctor` は `rex terminfo status` を読むだけで確かめる。
+Rex の CLI の探し方（`REX_BIN_DIR` → `PATH` → 同梱）は `lib/rex-cli.sh` を `dot` と doctor が共有する。
+
+Pi は Rex のフック（`rex skill setup` が Claude Code・Codex に入れるもの）に対応していないため、
+`home/.pi/agent/extensions/rex-session.ts` が代わりを務める。Rex の端末で起動した Pi だけで、
+`$REX_BIN_DIR` を `PATH` に足して `rex` を呼べるようにし、`rex __internal session-start --agent pi` の案内を
+システムプロンプトの `<rex>` 節に加える。案内に従い、Pi も作業に合わせて Rex のセッション名を付ける。
+Rex の外では何もしない。
+
+1. `/skill:worktrees` で worktree を作成・再利用する。
+2. Rex で worktree ごとに名前を付けたタブを開き、対象ディレクトリで `pi` を起動する。エージェントにタブ操作を頼むなら導入済みの Rex skill を使う。
+3. テストやログを並行して見るときは必要に応じて別タブを使う。worktree の作成だけでは別の Pi を起動しない。
 
 ## 出自
 

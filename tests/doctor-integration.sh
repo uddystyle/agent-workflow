@@ -10,7 +10,7 @@ trap 'rm -rf "$tmp"' EXIT
 # canonical layout が、ここで作る HOME の配置を指し替えないようにする。
 doctor_repo="$tmp/doctor-repo"
 mkdir "$doctor_repo" "$doctor_repo/tests"
-cp -R "$repo/home" "$repo/packages" "$doctor_repo/"
+cp -R "$repo/home" "$repo/packages" "$repo/lib" "$doctor_repo/"
 cp "$repo/install.sh" "$repo/dot" "$doctor_repo/"
 cp "$repo/tests/doctor.sh" "$doctor_repo/tests/doctor.sh"
 
@@ -60,6 +60,52 @@ set -e
 out=$(BREW_CHECK_STATE=missing run_doctor) || fail 'Brewfile の依存不足を BAD とした'
 [[ $out == *'WARN Brewfile の依存に不足があるか、確認に失敗した'* ]] || fail 'Brewfile の依存不足を警告しなかった'
 [[ $out == *'Formula jq needs to be installed.'* ]] || fail '不足している formula 名を表示しなかった'
+
+# Rex の PATH 外 CLI と同梱 CLI を隔離し、設定の優先順位と警告を確かめる。
+rex_app="$tmp/Rex Beta.app"
+rex_app_cli="$rex_app/Contents/Helpers/Rex Server.rex/Contents/MacOS/rex"
+mkdir -p "$tmp/rex-bin" "$tmp/wrong-rex" "${rex_app_cli%/*}" "$tmp/xdg/rex"
+cat >"$tmp/rex-bin/rex" <<'EOF'
+#!/usr/bin/env bash
+if [ "$#" -eq 1 ] && [ "$1" = version ]; then
+	printf 'rex 0.1.0-preview.fixture\n'
+elif [ "$*" = 'terminfo status' ]; then
+	[ "${REX_TERMINFO_READY:-}" = 1 ] && printf 'Ready: a terminal started here is given TERM=xterm-rex.\n'
+	exit 0
+else
+	[ "$#" -eq 4 ] && [ "$1 $2 $3" = 'config check --' ] && [ "$4" = "$REX_EXPECT_CONFIG" ] &&
+		[ "$(<"$4")" = 'valid config' ]
+fi
+EOF
+printf '#!/usr/bin/env bash\nprintf "unrelated CLI\\n"\n' >"$tmp/wrong-rex/rex"
+chmod +x "$tmp/rex-bin/rex" "$tmp/wrong-rex/rex"
+mv "$rex_app" "$tmp/uninstalled-rex"
+run_rex_doctor() {
+	local rex_bin_dir=$1 rex_config=$2 xdg_config=$3 expected=$4
+	REX_APP_PATH="$rex_app" REX_BIN_DIR="$rex_bin_dir" REX_CONFIG="$rex_config" \
+		XDG_CONFIG_HOME="$xdg_config" REX_EXPECT_CONFIG="$expected" PATH="$tmp/wrong-rex:$PATH" run_doctor
+}
+
+out=$(run_rex_doctor '' '' '' '') || fail 'Rex 未導入を BAD とした'
+[[ $out == *'SKIP Rex Beta アプリ（見つからない）'* && $out == *'WARN Rex CLI を確認できない'* ]] || fail '無関係な rex CLI を Rex と判定した'
+out=$(run_rex_doctor "$tmp/rex-bin" '' '' '') || fail 'Rex 設定なしを BAD とした'
+[[ $out == *'OK   Rex CLI は実行できる'* && $out == *'SKIP Rex 設定（未配置）'* ]] || fail 'PATH 外のRex CLIか未配置の設定を報告しなかった'
+
+printf 'valid config\n' >"$tmp/xdg/rex/init.lua"
+out=$(run_rex_doctor "$tmp/rex-bin" '' "$tmp/xdg" "$tmp/xdg/rex/init.lua") || fail 'XDG のRex設定の検査に失敗した'
+[[ $out == *'OK   Rex 設定を読み込める'* ]] || fail 'XDG_CONFIG_HOME のRex設定を読まなかった'
+
+mv "$tmp/uninstalled-rex" "$rex_app"
+cp "$tmp/rex-bin/rex" "$rex_app_cli"
+printf 'valid config\n' >"$tmp/custom rex.lua"
+out=$(run_rex_doctor '' "$tmp/custom rex.lua" "$tmp/xdg" "$tmp/custom rex.lua") || fail '同梱Rex CLIでの検査に失敗した'
+[[ $out == *'OK   Rex Beta アプリは導入済み'* && $out == *'OK   Rex 設定を読み込める'* ]] || fail '同梱CLIでREX_CONFIGを読まなかった'
+printf 'invalid config\n' >"$tmp/custom rex.lua"
+out=$(run_rex_doctor '' "$tmp/custom rex.lua" "$tmp/xdg" "$tmp/custom rex.lua") || fail 'Rex 設定のエラーを BAD とした'
+[[ $out == *'WARN Rex 設定を読み込めない'* ]] || fail 'Rex 設定のエラーを警告しなかった'
+[[ $out == *'WARN Rex の端末定義が無い'* ]] || fail 'Rex の端末定義が無いことを警告しなかった'
+out=$(REX_TERMINFO_READY=1 run_rex_doctor '' "$tmp/custom rex.lua" "$tmp/xdg" "$tmp/custom rex.lua") || fail 'Rex の端末定義の確認で BAD とした'
+[[ $out == *'OK   Rex の端末定義と SSH の守りは設定済み'* ]] || fail 'Rex の端末定義を確かめなかった'
 
 mkdir -p "$tmp/bad-agents"
 printf '%s\n' '---' 'name: bad' 'description: test only' 'tools: read, write' '---' >"$tmp/bad-agents/bad.md"
@@ -147,6 +193,7 @@ git -C "$canonical" worktree add "$canonical/main" HEAD >/dev/null 2>&1
 git -C "$canonical" worktree add "$canonical/a-topic" HEAD >/dev/null 2>&1
 # main より辞書順で先に現れる topic worktree 上で、作業中の doctor を実行する。
 cp "$repo/tests/doctor.sh" "$canonical/a-topic/tests/doctor.sh"
+rm -rf "$canonical/a-topic/lib" && cp -R "$repo/lib" "$canonical/a-topic/lib"
 cp "$repo/install.sh" "$canonical/main/install.sh"
 rm -rf "$canonical/main/home"
 cp -R "$repo/home" "$canonical/main/home"
@@ -171,6 +218,7 @@ git -C "$fallback_canonical" worktree add "$fallback_canonical/a-fallback" HEAD 
 git -C "$fallback_canonical" worktree add "$fallback_canonical/z-topic" HEAD >/dev/null 2>&1
 [ ! -e "$fallback_canonical/main" ] || fail 'fallback 用 canonical root に main がある'
 cp "$repo/tests/doctor.sh" "$fallback_canonical/z-topic/tests/doctor.sh"
+rm -rf "$fallback_canonical/z-topic/lib" && cp -R "$repo/lib" "$fallback_canonical/z-topic/lib"
 cp "$repo/install.sh" "$fallback_canonical/a-fallback/install.sh"
 rm -rf "$fallback_canonical/a-fallback/home"
 cp -R "$repo/home" "$fallback_canonical/a-fallback/home"
