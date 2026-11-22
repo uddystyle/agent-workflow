@@ -58,6 +58,8 @@ git log cbe7653a..HEAD -- AGENTS.md README.md dot packages install.sh tests DECI
 - 外部MCP serverは管理せず、host設定探索・sampling・elicitation・auto auth・script modeを止める。browser診断はBashから始める。`home/.pi/agent/mcp.json`, `tests/doctor.sh`, `DECISIONS.md`
 - `secret-scan` は `write`/`edit`/`bash` と `herdr_*` の引数を走査し、拒否時は `denied`。
   `home/.pi/agent/extensions/secret-scan.ts`, `tests/secret-scan.sh`
+- 道具の出力は `secret-output-redact.ts` が同じ表で伏せる。秘密の形を足すときは `secret-scan/secret-patterns` だけを直す。
+  `home/.pi/agent/extensions/secret-output-redact.ts`, `tests/secret-output-redact.sh`
 - 原因不明のbugは`home/.agents/skills/diagnosing-bugs/SKILL.md`でred-capable loopを先に作る。codeの追加・renameでは
   `home/.agents/skills/write-discoverable-code/SKILL.md`のplain-text search規律を適用する。
   skillの発火・router規律は`home/.agents/skills/writing-for-agents/SKILL-MECHANICS.md`に置く。

@@ -66,6 +66,9 @@ Pi は npm のグローバル導入を前提にする。他の導入経路で同
 `home/` は `~` と同じ形の木にしておくだけでよい。設置の手続きは書かない——stow が形から決める。
 
 秘密スキャンは Pi extension として、`write`・`edit`・`bash` の書き出し直前と、`herdr_*` がpaneへ文字を送る直前に走る。
+道具の出力（`bash`・Codemode・`rex capture` など）は `secret-output-redact.ts` が、同じ表（`secret-scan/secret-patterns`）の形の値を
+モデルへ渡す前に `<伏せた:名前>` へ置き換える。表が読めなければ出力ごと伏せる。
+Pi 全体の共通の進め方は `home/.pi/agent/AGENTS.md` に置き、`~/.pi/agent/AGENTS.md` としてどの repo でも読まれる。
 
 ### 追跡していない Pi 拡張
 
@@ -100,6 +103,7 @@ bash ./tests/herdr-opencode-lifecycle.sh # 導入済みV2連携へ模擬イベ�
 ./tests/doctor-integration.sh # doctor の隔離検査
 ./tests/worktrees.sh          # canonical worktree helper を隔離して確かめる
 bash ./tests/rex-session.sh   # Pi の Rex 連携の拡張を偽の rex で確かめる
+bash ./tests/secret-output-redact.sh # 道具の出力の秘密を伏せる拡張を確かめる
 ```
 
 前者は一時ディレクトリだけを使い、`install.sh` の受入条件を確認する。
