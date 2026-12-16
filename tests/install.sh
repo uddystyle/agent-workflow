@@ -207,6 +207,10 @@ case_retired_links() {
 	[ ! -L "$d/home/.pi/agent/extensions/parallel-review.ts" ] || fail '旧extension linkが残った'
 	[ ! -L "$d/home/.pi/agent/extensions/supabase-prod-confirm.ts" ] || fail 'Supabase extension linkが残った'
 	[ ! -L "$d/home/.config/opencode/commands/annotate-last.md" ] || fail '旧command linkが残った'
+	mkdir -p "$d/home/.pi/agent/extensions/rex-task"
+	ln -s "$repo/home/.pi/agent/extensions/rex-task/index.ts" "$d/home/.pi/agent/extensions/rex-task/index.ts"
+	run_install "$d" bash >/dev/null
+	[ ! -e "$d/home/.pi/agent/extensions/rex-task" ] || fail '退役Rex依頼拡張が残った'
 	printf 'keep\n' >"$foreign"
 	ln -s "$foreign" "$d/home/.pi/agent/extensions/parallel-review.ts"
 	ln -s "$foreign" "$d/home/.pi/agent/extensions/supabase-prod-confirm.ts"

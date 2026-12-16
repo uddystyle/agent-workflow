@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+set -u
+
+if [[ $# -lt 3 || -z $1 || $2 != -- ]]; then
+  printf '使い方: rex-run-close-on-success <名前> -- <コマンド> [引数...]\n' >&2
+  exit 2
+fi
+: "${REX_SESSION:?Rex セッション内で実行してください}"
+label=$1
+shift 2
+
+result=$(mktemp "${TMPDIR:-/tmp}/rex-run-result.XXXXXXXX") || exit 1
+trap 'rm -f -- "$result"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+# 実行中もタブの識別子を出し、待機の終了コードは rex run から受け取る。
+rex run -s "$REX_SESSION" --label "$label" --keep-open --focus=false --json --wait -- "$@" | tee "$result"
+statuses=("${PIPESTATUS[@]}")
+if (( statuses[0] != 0 )); then
+  exit "${statuses[0]}"
+fi
+if (( statuses[1] != 0 )); then
+  exit "${statuses[1]}"
+fi
+
+window_id=$(jq -ers 'if length == 1 then .[0].window_id | strings | select(test("^window:[0-9a-f-]+$")) else empty end' "$result") || {
+  printf 'タブの識別子を取得できなかったため、閉じずに残します。\n' >&2
+  exit 1
+}
+rex window close -s "$REX_SESSION" "$window_id"

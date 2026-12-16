@@ -179,6 +179,11 @@ remove_retired_link "$stow_target/.pi/agent/extensions/parallel-review.ts" "$rep
 for retired_pi_file in codex-jev-router.json extensions/codex-jev-router.ts extensions/workflow-command.ts extensions/supabase-prod-confirm.ts; do
 	remove_retired_link "$stow_target/.pi/agent/$retired_pi_file" "$repo/home/.pi/agent/$retired_pi_file" "退役Pi extension $retired_pi_file"
 done
+for retired_rex_task_file in index.ts rex-task-lifecycle.ts rex-task-store.ts; do
+	retired_rex_task_path=".pi/agent/extensions/rex-task/$retired_rex_task_file"
+	remove_retired_link "$stow_target/$retired_rex_task_path" "$repo/home/$retired_rex_task_path" "退役Rex依頼拡張 $retired_rex_task_file"
+done
+rmdir "$stow_target/.pi/agent/extensions/rex-task" 2>/dev/null || true
 for retired_agent in survey standards spec; do
 	remove_retired_link "$stow_target/.pi/agent/agents/$retired_agent.md" "$repo/home/.pi/agent/agents/$retired_agent.md" "旧$retired_agent 定義"
 done
