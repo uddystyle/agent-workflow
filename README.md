@@ -153,7 +153,7 @@ Pi は Rex のフック（`rex skill setup` が Claude Code・Codex に入れる
 `home/.pi/agent/extensions/rex-session.ts` が代わりを務める。Rex の端末で起動した Pi だけで、
 `$REX_BIN_DIR` を `PATH` に足して `rex` を呼べるようにし、`rex __internal session-start --agent pi` の案内を
 システムプロンプトの `<rex>` 節に加える。案内に従い、Pi も作業に合わせて Rex のセッション名を付ける。
-Rex の外では何もしない。
+Rex の中かは `REX_SESSION` か `REX_BLOCK` のどちらかで決める（今の Rex は `REX_BLOCK` だけを渡すことがある）。Rex の外では何もしない。
 
 1. `/skill:worktrees` で worktree を作成・再利用する。
 2. Rex で worktree ごとに名前を付けたタブを開き、対象ディレクトリで `pi` を起動する。エージェントにタブ操作を頼むなら導入済みの Rex skill を使う。

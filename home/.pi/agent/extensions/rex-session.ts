@@ -1,6 +1,6 @@
 // Rex の端末で動く Pi に、Claude Code・Codex の Rex フック（rex skill setup）と同じ
 // セッション開始の案内を渡し、Rex の CLI を PATH に足す。Pi はフック非対応なので拡張で埋める。
-// Rex の外（REX_SESSION が無い）では何もしない。
+// Rex の外（REX_SESSION も REX_BLOCK も無い）では何もしない。今の Rex は REX_SESSION を渡さず REX_BLOCK だけを渡すことがある。
 import { execFile } from "node:child_process";
 import { accessSync, constants } from "node:fs";
 import { delimiter, join } from "node:path";
@@ -41,7 +41,7 @@ export function readRexSessionStartGuide(cli: string): Promise<string | undefine
 }
 
 export default async function rexSession(pi: any) {
-  if (!process.env.REX_SESSION) return;
+  if (!process.env.REX_SESSION && !process.env.REX_BLOCK) return;
   const cli = addRexBinDirToPath();
   if (!cli) return;
   const guide = await readRexSessionStartGuide(cli);

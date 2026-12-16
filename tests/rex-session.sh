@@ -21,7 +21,7 @@ const assert = require("node:assert/strict");
 
 async function load(env) {
   const saved = { ...process.env };
-  for (const key of ["REX_SESSION", "REX_BIN_DIR"]) delete process.env[key];
+  for (const key of ["REX_SESSION", "REX_BLOCK", "REX_BIN_DIR"]) delete process.env[key];
   Object.assign(process.env, env);
   const handlers = {};
   const pi = { on: (name, fn) => { handlers[name] = fn; } };
@@ -50,6 +50,11 @@ async function load(env) {
   // 節が無いときは、システムプロンプトの末尾に足す
   const fallback = r.handlers.before_agent_start({ systemPrompt: "base" });
   assert.match(fallback.systemPrompt, /^base\n\n<rex>\nYou're running/, "節が無いときに足さなかった");
+
+  // REX_SESSION が無く REX_BLOCK だけでも Rex の中として扱う
+  r = await load({ PATH: base, REX_BLOCK: "block:fixture", REX_BIN_DIR: process.env.REX_BIN });
+  assert.equal(r.path, `${process.env.REX_BIN}:${base}`, "REX_BLOCK だけのときに PATH に足さなかった");
+  assert.equal(typeof r.handlers.before_agent_start, "function", "REX_BLOCK だけのときに登録しなかった");
 
   // 既に PATH にあれば重ねない
   r = await load({ PATH: `${process.env.REX_BIN}:${base}`, REX_SESSION: "session:fixture", REX_BIN_DIR: process.env.REX_BIN });
