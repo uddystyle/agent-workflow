@@ -12,6 +12,7 @@ Rex のタブで Pi を立ち上げ、Codex と必要な拡張を選んで使え
 | `home/`                    | マシンの設定。`~` と同じ形の木。stow で張る                |
 | `home/.pi/agent/extensions/` | Pi の拡張。秘密スキャンを含む |
 | `home/.pi/agent/themes/` | Piのthemeと外部source・license記録 |
+| `home/.pi/agent/bin/` | Pi が呼ぶ補助コマンド（Rex の別タブ実行） |
 | `home/.pi/agent/keybindings.json` | Pi標準selectorの追加keybinding |
 | `home/.pi/agent/mcp.json` | PiのMCP安全設定（管理対象serverなし） |
 | `packages/pi-packages.txt` | 全環境へ導入するPi package |
@@ -102,6 +103,7 @@ bash ./tests/skills.sh   # 残すskillの契約・退役境界
 ./tests/doctor-integration.sh # doctor の隔離検査
 ./tests/worktrees.sh          # canonical worktree helper を隔離して確かめる
 bash ./tests/rex-session.sh   # Pi の Rex 連携の拡張を偽の rex で確かめる
+bash ./tests/rex-run-close-on-success.sh # Rex の別タブ実行を偽の rex で確かめる
 bash ./tests/secret-output-redact.sh # 道具の出力の秘密を伏せる拡張を確かめる
 ```
 
@@ -134,7 +136,7 @@ model-invoked／manual-onlyとrouterの規律は`home/.agents/skills/writing-for
 端末とタブ・pane の管理は Rex に一本化した（`DECISIONS.md` D-39）。Rex アプリ・CLI・skill はこの repo では導入・更新しない。
 `./dot doctor` は Rex アプリ、CLI、設定を別々に診断する。アプリが無ければ警告するが、失敗にはしない。
 
-`./dot stow` が `home/.config/rex/init.lua` を `~/.config/rex/init.lua` に張る。既存の実体や別管理のリンクがあれば上書きせず止まる。
+`./dot stow` が `home/.config/rex/init.lua` を `~/.config/rex/init.lua` に張る。既存の実体や別管理のリンクがあれば Rex 設定だけを張らずに報告し、他の設定と skill は張る。
 `REX_CONFIG` や `XDG_CONFIG_HOME` で別の場所を選んでいる場合は警告し、その設定が引き続き使われる。
 
 `Ctrl+;` の次に `c` でタブ作成、`n` / `p` でタブ切替、`v` / `s` で右／下に分割、

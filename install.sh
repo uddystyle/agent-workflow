@@ -29,12 +29,15 @@ link_points_to() {
 }
 
 # Rex の既存設定や外部ディレクトリには触れず、既定パスにだけ配信する。
+# 衝突したら Rex 設定だけを配信から外し、skill など他の設定は張る。
+rex_ignore=()
 rex_dest="$stow_target/.config/rex/init.lua"
 if [ -L "$stow_target/.config" ] || [ -L "$stow_target/.config/rex" ] ||
 	{ { [ -e "$rex_dest" ] || [ -L "$rex_dest" ]; } &&
 		! link_points_to "$rex_dest" "$repo/home/.config/rex/init.lua"; }; then
 	printf 'STOP Rex 設定の配信先に実体または別管理linkがある: %s\n' "$rex_dest" >&2
-	exit 1
+	blocked=$((blocked + 1))
+	rex_ignore=('--ignore=^\.config/rex($|/)')
 fi
 rex_config="${REX_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/rex/init.lua}"
 if [ "$rex_config" != "$rex_dest" ]; then
@@ -130,7 +133,7 @@ else
 		fi
 	done < <(find "$repo/home" -type f)
 
-	plan=$(stow -n -v 2 --no-folding -d "$repo" -t "$stow_target" home 2>&1 || true)
+	plan=$(stow -n -v 2 --no-folding ${rex_ignore[@]+"${rex_ignore[@]}"} -d "$repo" -t "$stow_target" home 2>&1 || true)
 	# Bash 3.2 の set -u では空配列を展開できない。
 	if [[ $plan == *"would cause conflicts"* ]] && [ "${#owned_links[@]}" -gt 0 ]; then
 		for entry in "${owned_links[@]}"; do
@@ -142,7 +145,7 @@ else
 	*) pending=no ;;
 	esac
 
-	if stow --no-folding -d "$repo" -t "$stow_target" home; then
+	if stow --no-folding ${rex_ignore[@]+"${rex_ignore[@]}"} -d "$repo" -t "$stow_target" home; then
 		if [ "$pending" = yes ]; then
 			printf 'STOW home -> %s\n' "$stow_target"
 			linked=$((linked + 1))

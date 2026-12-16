@@ -28,7 +28,7 @@ git log cbe7653a..HEAD -- AGENTS.md README.md dot packages install.sh tests DECI
 
 ## Repository
 
-- Runtime: bash（`install.sh:1-6`, `tests/*.sh:1`）
+- Runtime: bash（`install.sh`, `tests/*.sh`）
 - Test: `for test in tests/*.sh; do bash "$test" || exit; done`（`README.md` の検査節）
 - Lint: 未定義（manifest 無し）
 - Build: 未定義（manifest 無し）
@@ -51,10 +51,10 @@ git log cbe7653a..HEAD -- AGENTS.md README.md dot packages install.sh tests DECI
 
 - skill の唯一の正本は `home/.agents/skills/`。`install.sh` は `home/` をStowして `~/.agents/skills/` へ置く。
   Pi はglobal discoveryで読むため、`~/.pi/agent/skills/` へは配らない。既存配下が実体なら止める。
-  `install.sh:12-18`, `install.sh:58-105`
+  `install.sh`
 - `home/` は `stow --no-folding` を前提に張る。
-  `stow` 無しでは `home/` の設定を張らない。`install.sh:80-113`, `tests/install.sh:124-140`
-- `home/.pi/agent/*` は`.gitignore`で制御され、列挙した設定だけを復元する。`.gitignore:12-27`
+  `stow` 無しでは `home/` の設定を張らない。`install.sh`, `tests/install.sh`
+- `home/.pi/agent/*` は`.gitignore`で制御され、列挙した設定だけを復元する。`.gitignore`
 - 外部MCP serverは管理せず、host設定探索・sampling・elicitation・auto auth・script modeを止める。browser診断はBashから始める。`home/.pi/agent/mcp.json`, `tests/doctor.sh`, `DECISIONS.md`
 - `secret-scan` は `write`/`edit`/`bash` の引数を走査し、拒否時は `denied`。
   `home/.pi/agent/extensions/secret-scan.ts`, `tests/secret-scan.sh`
@@ -71,18 +71,18 @@ git log cbe7653a..HEAD -- AGENTS.md README.md dot packages install.sh tests DECI
 
 - 配信先の `~/.agents/skills/`・`~/.pi/agent/`・`~/.config/` を直接編集せず、repo側の正本を変更してから配信する。
 - `home/.pi/agent/` の実体や同居物を手で直接いじると、`install.sh` の配信状態が壊れる。
-  `home/.pi/agent/*` は基本 ignore で、例外だけ復元される。`.gitignore:12-33`
+  `home/.pi/agent/*` は基本 ignore で、例外だけ復元される。`.gitignore`
 - `home/.pi/agent/extensions/pi-cloak/` と `home/.pi/agent/extensions/save-md/` は外部由来扱いで置かない。
-  `.gitignore:28-33`
+  `.gitignore`
 - `home/.pi/agent/extensions/**/node_modules/` は追跡外。
-  `.gitignore:26`
+  `.gitignore`
 - `install.sh` / `doctor` の検査は実体配下に直接書き込まず、`tmp` と指定先（`HOME` / `STOW_TARGET`）を使う。
-  `tests/install.sh:18-24`, `tests/doctor-integration.sh:9-15`
+  `tests/install.sh`, `tests/doctor-integration.sh`
 
 ## Dependencies
 
-- 環境変数: `STOW_TARGET`（`install.sh:5-6`）
-- 環境変数: `PI_AGENT_DEFINITIONS_DIR`, `REX_APP_PATH`, `REX_BIN_DIR`, `REX_CONFIG`（`tests/doctor.sh:29-34`, `tests/doctor.sh:131-160`）
+- 環境変数: `STOW_TARGET`（`install.sh`）
+- 環境変数: `PI_AGENT_DEFINITIONS_DIR`, `REX_APP_PATH`, `REX_BIN_DIR`, `REX_CONFIG`（`tests/doctor.sh`）
 - 依存ツール: `git`, `stow`, Rex, `pi`, `node`, `python3`, `jq`。導入一覧は`packages/`、入口は`dot`。
 
 ## Notes
@@ -90,4 +90,4 @@ git log cbe7653a..HEAD -- AGENTS.md README.md dot packages install.sh tests DECI
 - 端末は Rex に一本化した。Herdr の設定・plugin・plannotator-tui は配らない。`DECISIONS.md` D-39
 - 状態（`idle` など）は完了の根拠にならない。状態と出力（`rex capture`）を別扱いする。`DECISIONS.md` D-19
 - 観点は「種類」ではなく「名前」で分ける。
-  `DECISIONS.md:21-25`, `DECISIONS.md:322-327`
+  `DECISIONS.md` D-1, D-15

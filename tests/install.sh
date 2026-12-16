@@ -60,6 +60,10 @@ case_rex_config() {
 	fi
 	[[ $output == *'STOP Rex 設定の配信先'* ]] || fail 'Rex設定の競合を報告しなかった'
 	[ "$(<"$dest")" = keep ] || fail '実体Rex設定を変更した'
+	# Rex 設定の衝突で、他の配信まで止めない。
+	rm -rf "$d/home/.agents"
+	run_install "$d" bash >/dev/null 2>&1 || true
+	expect_resolves_to "$d/home/.agents/skills/worktrees/SKILL.md" "$repo/home/.agents/skills/worktrees/SKILL.md"
 	mv "$dest" "$foreign"
 	ln -s "$foreign" "$dest"
 	if run_install "$d" bash >/dev/null 2>&1; then
