@@ -13,7 +13,7 @@ run_install() {
 	local case_dir=$1
 	shift
 	mkdir -p "$case_dir/home"
-	env HOME="$case_dir/home" STOW_TARGET="$case_dir/home" DOT_WITH_REX= REX_CONFIG= XDG_CONFIG_HOME= "$@" "$repo/install.sh"
+	env HOME="$case_dir/home" STOW_TARGET="$case_dir/home" REX_CONFIG= XDG_CONFIG_HOME= "$@" "$repo/install.sh"
 }
 
 expect_resolves_to() {
@@ -33,7 +33,6 @@ case_clean_and_repeat() {
 	first=$(run_install "$d" bash)
 	while IFS= read -r source; do
 		rel=${source#"$repo/home/"}
-		[[ $rel != .config/rex/* ]] || continue
 		expect_resolves_to "$d/home/$rel" "$source"
 	done < <(find "$repo/home" -type f | sort)
 	[ ! -e "$d/home/.pi/agent/skills" ] || fail 'Pi skill copyを作った'
@@ -45,33 +44,44 @@ case_clean_and_repeat() {
 	passed=$((passed + 2))
 }
 
-case_rex_opt_in() {
+case_rex_config() {
 	local d="$tmp/rex" dest output foreign="$tmp/foreign-rex"
 	dest="$d/home/.config/rex/init.lua"
 
 	run_install "$d" bash >/dev/null
-	[ ! -e "${dest%/*}" ] || fail '既定でRex設定を配信した'
-	run_install "$d" env DOT_WITH_REX=1 bash >/dev/null
 	expect_resolves_to "$dest" "$repo/home/.config/rex/init.lua"
-	output=$(run_install "$d" env DOT_WITH_REX=1 REX_CONFIG="$d/custom.lua" bash 2>&1)
+	output=$(run_install "$d" env REX_CONFIG="$d/custom.lua" bash 2>&1)
 	[[ $output == *'Rex の有効な設定パスは既定の配信先と異なる'* ]] || fail '別のRex設定パスを知らせなかった'
-	run_install "$d" bash >/dev/null
-	expect_resolves_to "$dest" "$repo/home/.config/rex/init.lua"
 
 	rm "$dest"
 	printf 'keep\n' >"$dest"
-	run_install "$d" bash >/dev/null
-	if output=$(run_install "$d" env DOT_WITH_REX=1 bash 2>&1); then
+	if output=$(run_install "$d" bash 2>&1); then
 		fail '実体Rex設定との競合で成功した'
 	fi
 	[[ $output == *'STOP Rex 設定の配信先'* ]] || fail 'Rex設定の競合を報告しなかった'
 	[ "$(<"$dest")" = keep ] || fail '実体Rex設定を変更した'
 	mv "$dest" "$foreign"
 	ln -s "$foreign" "$dest"
-	if run_install "$d" env DOT_WITH_REX=1 bash >/dev/null 2>&1; then
+	if run_install "$d" bash >/dev/null 2>&1; then
 		fail '別管理Rex linkとの競合で成功した'
 	fi
 	[ "$(readlink "$dest")" = "$foreign" ] || fail '別管理Rex linkを変更した'
+	passed=$((passed + 1))
+}
+
+case_retired_herdr_config() {
+	local d="$tmp/retired-herdr" runtime
+	runtime="$d/home/.config/herdr"
+	mkdir -p "$runtime/session-snapshots"
+	for name in config.toml plugins.txt; do
+		ln -s "$repo/home/.config/herdr/$name" "$runtime/$name"
+	done
+	printf 'keep\n' >"$runtime/session.json"
+	printf 'keep\n' >"$runtime/session-snapshots/s.json"
+	run_install "$d" bash >/dev/null
+	[ ! -L "$runtime/config.toml" ] && [ ! -L "$runtime/plugins.txt" ] || fail '退役Herdr設定linkが残った'
+	[ "$(<"$runtime/session.json")" = keep ] || fail 'Herdrのsession状態を変更した'
+	[ "$(<"$runtime/session-snapshots/s.json")" = keep ] || fail 'Herdrのsnapshotを変更した'
 	passed=$((passed + 1))
 }
 
@@ -90,7 +100,7 @@ case_legacy_shared_skill_migration() {
 
 case_retired_skill_links() {
 	local d="$tmp/retired-skills" name global pi nested foreign
-	for name in code-review coding-standards domain-modeling grill-with-docs grilling prototype research tdd two-axis-review supabase-migrations decision-assisted-implementation herdr; do
+	for name in code-review coding-standards domain-modeling grill-with-docs grilling prototype research tdd two-axis-review supabase-migrations decision-assisted-implementation herdr plannotator-tui; do
 		global="$d/home/.agents/skills/$name"
 		pi="$d/home/.pi/agent/skills/$name"
 		mkdir -p "$global" "$(dirname "$pi")"
@@ -111,7 +121,7 @@ PY
 	ln -s "$repo/skills/grill-me" "$d/home/.agents/skills/grill-me"
 	ln -s "$repo/home/.agents/skills/cloudflare-composition-root" "$d/home/.agents/skills/cloudflare-composition-root"
 	run_install "$d" bash >/dev/null
-	for name in code-review coding-standards domain-modeling grill-me grill-with-docs grilling prototype research tdd cloudflare-composition-root two-axis-review supabase-migrations decision-assisted-implementation herdr; do
+	for name in code-review coding-standards domain-modeling grill-me grill-with-docs grilling prototype research tdd cloudflare-composition-root two-axis-review supabase-migrations decision-assisted-implementation herdr plannotator-tui; do
 		for global in "$d/home/.agents/skills/$name" "$d/home/.pi/agent/skills/$name"; do
 			[ ! -e "$global" ] && [ ! -L "$global" ] || fail "退役skillが残った: $global"
 		done
@@ -207,7 +217,8 @@ case_retired_links() {
 }
 
 case_clean_and_repeat
-case_rex_opt_in
+case_rex_config
+case_retired_herdr_config
 case_legacy_shared_skill_migration
 case_retired_skill_links
 case_foreign_pi_skill_blocks

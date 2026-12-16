@@ -9,15 +9,6 @@ blocked=0
 linked=0
 skipped=0
 
-# GitのignoreだけではStow配信を防げない。Herdrのmachine固有runtime stateを除外する。
-stow_runtime_ignores=(
-	'--ignore=^\.config/herdr/session-snapshots$'
-	'--ignore=^\.config/herdr/[^/]*\.sock(\..*)?$'
-)
-if [ "${DOT_WITH_REX:-}" != 1 ]; then
-	stow_runtime_ignores+=('--ignore=^\.config/rex($|/)')
-fi
-
 # 存在しない旧sourceも比較できる、symlinkの字面上の絶対pathを返す。
 link_path() {
 	local link=$1 target candidate
@@ -38,22 +29,20 @@ link_points_to() {
 }
 
 # Rex の既存設定や外部ディレクトリには触れず、既定パスにだけ配信する。
-if [ "${DOT_WITH_REX:-}" = 1 ]; then
-	rex_dest="$stow_target/.config/rex/init.lua"
-	if [ -L "$stow_target/.config" ] || [ -L "$stow_target/.config/rex" ] ||
-		{ { [ -e "$rex_dest" ] || [ -L "$rex_dest" ]; } &&
-			! link_points_to "$rex_dest" "$repo/home/.config/rex/init.lua"; }; then
-		printf 'STOP Rex 設定の配信先に実体または別管理linkがある: %s\n' "$rex_dest" >&2
-		exit 1
-	fi
-	rex_config="${REX_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/rex/init.lua}"
-	if [ "$rex_config" != "$rex_dest" ]; then
-		printf 'WARN Rex の有効な設定パスは既定の配信先と異なる。REX_CONFIG / XDG_CONFIG_HOME を確認する\n' >&2
-	fi
+rex_dest="$stow_target/.config/rex/init.lua"
+if [ -L "$stow_target/.config" ] || [ -L "$stow_target/.config/rex" ] ||
+	{ { [ -e "$rex_dest" ] || [ -L "$rex_dest" ]; } &&
+		! link_points_to "$rex_dest" "$repo/home/.config/rex/init.lua"; }; then
+	printf 'STOP Rex 設定の配信先に実体または別管理linkがある: %s\n' "$rex_dest" >&2
+	exit 1
+fi
+rex_config="${REX_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/rex/init.lua}"
+if [ "$rex_config" != "$rex_dest" ]; then
+	printf 'WARN Rex の有効な設定パスは既定の配信先と異なる。REX_CONFIG / XDG_CONFIG_HOME を確認する\n' >&2
 fi
 
 # 削除済みskillの配信linkを、sourceが消えた後も所有元のpathで判定して撤去する。
-retired_skills=(code-review coding-standards domain-modeling grill-me grill-with-docs grilling prototype research tdd cloudflare-composition-root two-axis-review supabase-migrations decision-assisted-implementation herdr)
+retired_skills=(code-review coding-standards domain-modeling grill-me grill-with-docs grilling prototype research tdd cloudflare-composition-root two-axis-review supabase-migrations decision-assisted-implementation herdr plannotator-tui)
 remove_retired_skill_links() {
 	local dest=$1 name=$2 link actual
 	if [ -L "$dest" ]; then
@@ -134,11 +123,6 @@ else
 	owned_links=()
 	while IFS= read -r source; do
 		rel=${source#"$repo/home/"}
-		# runtime stateを指す既存linkも、設定linkの正規化対象にしない。
-		case "$rel" in
-		.config/herdr/session-snapshots/* | .config/herdr/*.sock | .config/herdr/*.sock.*) continue ;;
-		.config/rex/*) [ "${DOT_WITH_REX:-}" = 1 ] || continue ;;
-		esac
 		dest="$stow_target/$rel"
 		if [ -L "$dest" ] && [ "$(readlink "$dest")" = "$source" ]; then
 			rm "$dest"
@@ -146,7 +130,7 @@ else
 		fi
 	done < <(find "$repo/home" -type f)
 
-	plan=$(stow -n -v 2 --no-folding "${stow_runtime_ignores[@]}" -d "$repo" -t "$stow_target" home 2>&1 || true)
+	plan=$(stow -n -v 2 --no-folding -d "$repo" -t "$stow_target" home 2>&1 || true)
 	# Bash 3.2 の set -u では空配列を展開できない。
 	if [[ $plan == *"would cause conflicts"* ]] && [ "${#owned_links[@]}" -gt 0 ]; then
 		for entry in "${owned_links[@]}"; do
@@ -158,7 +142,7 @@ else
 	*) pending=no ;;
 	esac
 
-	if stow --no-folding "${stow_runtime_ignores[@]}" -d "$repo" -t "$stow_target" home; then
+	if stow --no-folding -d "$repo" -t "$stow_target" home; then
 		if [ "$pending" = yes ]; then
 			printf 'STOW home -> %s\n' "$stow_target"
 			linked=$((linked + 1))
@@ -185,6 +169,11 @@ for retired_command in annotate-last annotate-review; do
 	remove_retired_link "$stow_target/.config/opencode/commands/$retired_command.md" "$repo/home/.config/opencode/commands/$retired_command.md" "旧OpenCode command $retired_command"
 done
 rmdir "$stow_target/.config/opencode/commands" 2>/dev/null || true
+
+# Herdr は退役した。repo が張った設定linkだけを外し、Herdr 自身の状態（session・log・plugin）は残す。
+for retired_herdr_file in config.toml plugins.txt; do
+	remove_retired_link "$stow_target/.config/herdr/$retired_herdr_file" "$repo/home/.config/herdr/$retired_herdr_file" "退役Herdr設定 $retired_herdr_file"
+done
 
 remove_retired_link "$stow_target/.pi/agent/extensions/parallel-review.ts" "$repo/home/.pi/agent/extensions/parallel-review.ts" '旧 parallel-review の配信link'
 for retired_pi_file in codex-jev-router.json extensions/codex-jev-router.ts extensions/workflow-command.ts extensions/supabase-prod-confirm.ts; do

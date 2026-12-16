@@ -10,7 +10,7 @@ def text(p): return (r / p).read_text()
 retired = ['code-review', 'coding-standards', 'domain-modeling', 'grill-me',
            'grill-with-docs', 'grilling', 'prototype', 'research', 'tdd',
            'cloudflare-composition-root', 'two-axis-review', 'supabase-migrations',
-           'decision-assisted-implementation', 'herdr']
+           'decision-assisted-implementation', 'herdr', 'plannotator-tui']
 for name in retired:
     assert not (r / 'home/.agents/skills' / name).exists(), name
     for doc in ['AGENTS.md', 'README.md']:
@@ -19,14 +19,6 @@ for name in retired:
 assert not (r / 'home/.pi/agent/skills').exists()
 assert 'disable-model-invocation: true' not in text('home/.agents/skills/worktrees/SKILL.md')
 assert 'herdr' not in text('home/.agents/skills/worktrees/SKILL.md').lower()
-plannotator = text('home/.agents/skills/plannotator-tui/SKILL.md')
-assert 'name: plannotator-tui' in plannotator
-assert 'disable-model-invocation: true' in plannotator
-assert 'HERDR_ENV=1' in plannotator
-assert 'plannotator-tui herdr open' in plannotator
-assert 'End your turn' in plannotator
-assert 'file://' in plannotator
-assert 'MIT License' in text('home/.agents/skills/plannotator-tui/LICENSE')
 writing = text('home/.agents/skills/writing-for-agents/SKILL.md')
 mechanics = text('home/.agents/skills/writing-for-agents/SKILL-MECHANICS.md')
 assert 'disable-model-invocation: true' not in writing

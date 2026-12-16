@@ -1,6 +1,6 @@
 ---
 name: configuration
-description: agent・モデル・スキル・extension・hook の設定経路を、設定値を変えずに調べる。Pi や Herdr の設定方法、agent が何を読むか、どこから有効になるかを確認するときに使う。
+description: agent・モデル・スキル・extension・hook の設定経路を、設定値を変えずに調べる。Pi や Rex の設定方法、agent が何を読むか、どこから有効になるかを確認するときに使う。
 tools: read, grep, find, ls
 ---
 

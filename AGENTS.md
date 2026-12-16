@@ -53,10 +53,10 @@ git log cbe7653a..HEAD -- AGENTS.md README.md dot packages install.sh tests DECI
   Pi はglobal discoveryで読むため、`~/.pi/agent/skills/` へは配らない。既存配下が実体なら止める。
   `install.sh:12-18`, `install.sh:58-105`
 - `home/` は `stow --no-folding` を前提に張る。
-  `stow` 無しでは `home/.config/herdr/config.toml` を張らない。`install.sh:80-113`, `tests/install.sh:124-140`
+  `stow` 無しでは `home/` の設定を張らない。`install.sh:80-113`, `tests/install.sh:124-140`
 - `home/.pi/agent/*` は`.gitignore`で制御され、列挙した設定だけを復元する。`.gitignore:12-27`
 - 外部MCP serverは管理せず、host設定探索・sampling・elicitation・auto auth・script modeを止める。browser診断はBashから始める。`home/.pi/agent/mcp.json`, `tests/doctor.sh`, `DECISIONS.md`
-- `secret-scan` は `write`/`edit`/`bash` と `herdr_*` の引数を走査し、拒否時は `denied`。
+- `secret-scan` は `write`/`edit`/`bash` の引数を走査し、拒否時は `denied`。
   `home/.pi/agent/extensions/secret-scan.ts`, `tests/secret-scan.sh`
 - 道具の出力は `secret-output-redact.ts` が同じ表で伏せる。秘密の形を足すときは `secret-scan/secret-patterns` だけを直す。
   `home/.pi/agent/extensions/secret-output-redact.ts`, `tests/secret-output-redact.sh`
@@ -82,12 +82,12 @@ git log cbe7653a..HEAD -- AGENTS.md README.md dot packages install.sh tests DECI
 ## Dependencies
 
 - 環境変数: `STOW_TARGET`（`install.sh:5-6`）
-- 環境変数: `HERDR_DOCTOR_CONFIG`, `HERDR_BIN`, `PI_AGENT_DEFINITIONS_DIR`（`tests/doctor.sh:29-34`, `tests/doctor.sh:131-160`）
-- 依存ツール: `git`, `stow`, `herdr`, `pi`, `node`, `python3`, `jq`。導入一覧は`packages/`、入口は`dot`。
+- 環境変数: `PI_AGENT_DEFINITIONS_DIR`, `REX_APP_PATH`, `REX_BIN_DIR`, `REX_CONFIG`（`tests/doctor.sh:29-34`, `tests/doctor.sh:131-160`）
+- 依存ツール: `git`, `stow`, Rex, `pi`, `node`, `python3`, `jq`。導入一覧は`packages/`、入口は`dot`。
 
 ## Notes
 
-- `herdr` の agent 観測は pane の前景プロセス起点で、デーモンだけでは見えない場合がある。`DECISIONS.md:115-120`
-- `idle` は完了の根拠にならない。状態と本文（`herdr agent get` / `herdr agent read`）を別扱いする。`DECISIONS.md:482-498`
+- 端末は Rex に一本化した。Herdr の設定・plugin・plannotator-tui は配らない。`DECISIONS.md` D-39
+- 状態（`idle` など）は完了の根拠にならない。状態と出力（`rex capture`）を別扱いする。`DECISIONS.md` D-19
 - 観点は「種類」ではなく「名前」で分ける。
   `DECISIONS.md:21-25`, `DECISIONS.md:322-327`

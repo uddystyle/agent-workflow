@@ -21,9 +21,6 @@ fail() {
 
 # install.sh が作る配置を使う。実際の HOME には書かない。
 env HOME="$tmp" "$doctor_repo/install.sh" >/dev/null
-printf '#!/usr/bin/env bash\nexit 0\n' >"$tmp/plannotator-tui"
-chmod +x "$tmp/plannotator-tui"
-export PLANNOTATOR_TUI_BIN="$tmp/plannotator-tui"
 
 mkdir "$tmp/brew-bin"
 cat >"$tmp/brew-bin/brew" <<'EOF'
@@ -51,10 +48,10 @@ out=$(run_doctor)
 status=$?
 set -e
 [ "$status" -eq 0 ] || fail "隔離した配置を doctor が失敗とした: $out"
-[[ $out == *'herdr はEverforest配色と注意順・状態記号・画面内 toastでagentを観測する'* ]] || fail 'Herdr のthemeとagent観測設定を確認しなかった'
 [[ $out == *'Pi agent定義は読む道具だけを持つ'* ]] || fail '読み取り専用のagent定義を確認しなかった'
 [[ $out == *'管理対象の外部MCP serverはない'* ]] || fail '外部MCP serverが無いことを確認しなかった'
-[[ $out == *'plannotator-tui は agent から呼べる'* ]] || fail 'plannotator-tui の実行経路を確認しなかった'
+[[ $out == *'.config/rex/init.lua は repo を指している'* ]] || fail 'Rex 設定の配信を確認しなかった'
+[[ $out != *herdr* && $out != *plannotator-tui* ]] || fail '退役したHerdr連携を診断した'
 [[ $out == *'OK   Brewfile の依存は導入済み'* ]] || fail 'Brewfile の依存を確認しなかった'
 
 out=$(BREW_CHECK_STATE=missing run_doctor) || fail 'Brewfile の依存不足を BAD とした'
@@ -62,7 +59,7 @@ out=$(BREW_CHECK_STATE=missing run_doctor) || fail 'Brewfile の依存不足を 
 [[ $out == *'Formula jq needs to be installed.'* ]] || fail '不足している formula 名を表示しなかった'
 
 # Rex の PATH 外 CLI と同梱 CLI を隔離し、設定の優先順位と警告を確かめる。
-rex_app="$tmp/Rex Beta.app"
+rex_app="$tmp/Rex.app"
 rex_app_cli="$rex_app/Contents/Helpers/Rex Server.rex/Contents/MacOS/rex"
 mkdir -p "$tmp/rex-bin" "$tmp/wrong-rex" "${rex_app_cli%/*}" "$tmp/xdg/rex"
 cat >"$tmp/rex-bin/rex" <<'EOF'
@@ -87,8 +84,10 @@ run_rex_doctor() {
 }
 
 out=$(run_rex_doctor '' '' '' '') || fail 'Rex 未導入を BAD とした'
-[[ $out == *'SKIP Rex Beta アプリ（見つからない）'* && $out == *'WARN Rex CLI を確認できない'* ]] || fail '無関係な rex CLI を Rex と判定した'
-out=$(run_rex_doctor "$tmp/rex-bin" '' '' '') || fail 'Rex 設定なしを BAD とした'
+[[ $out == *'WARN Rex アプリが見つからない'* && $out == *'WARN Rex CLI を確認できない'* ]] || fail '無関係な rex CLI を Rex と判定した'
+# HOME には install.sh が Rex 設定を張るので、未配置は空の XDG_CONFIG_HOME で作る。
+mkdir -p "$tmp/empty-xdg"
+out=$(run_rex_doctor "$tmp/rex-bin" '' "$tmp/empty-xdg" '') || fail 'Rex 設定なしを BAD とした'
 [[ $out == *'OK   Rex CLI は実行できる'* && $out == *'SKIP Rex 設定（未配置）'* ]] || fail 'PATH 外のRex CLIか未配置の設定を報告しなかった'
 
 printf 'valid config\n' >"$tmp/xdg/rex/init.lua"
@@ -99,7 +98,7 @@ mv "$tmp/uninstalled-rex" "$rex_app"
 cp "$tmp/rex-bin/rex" "$rex_app_cli"
 printf 'valid config\n' >"$tmp/custom rex.lua"
 out=$(run_rex_doctor '' "$tmp/custom rex.lua" "$tmp/xdg" "$tmp/custom rex.lua") || fail '同梱Rex CLIでの検査に失敗した'
-[[ $out == *'OK   Rex Beta アプリは導入済み'* && $out == *'OK   Rex 設定を読み込める'* ]] || fail '同梱CLIでREX_CONFIGを読まなかった'
+[[ $out == *'OK   Rex アプリは導入済み'* && $out == *'OK   Rex 設定を読み込める'* ]] || fail '同梱CLIでREX_CONFIGを読まなかった'
 printf 'invalid config\n' >"$tmp/custom rex.lua"
 out=$(run_rex_doctor '' "$tmp/custom rex.lua" "$tmp/xdg" "$tmp/custom rex.lua") || fail 'Rex 設定のエラーを BAD とした'
 [[ $out == *'WARN Rex 設定を読み込めない'* ]] || fail 'Rex 設定のエラーを警告しなかった'
@@ -126,24 +125,6 @@ set -e
 [[ $out == *'Pi agent定義に読む以外の道具がある'* ]] || fail '重複したtools定義を報告しなかった'
 rm "$tmp/bad-agents/duplicate.md"
 
-printf '[ui]\nagent_panel_sort = "spaces"\n' >"$tmp/bad-herdr.toml"
-set +e
-out=$(env HOME="$tmp" HERDR_DOCTOR_CONFIG="$tmp/bad-herdr.toml" "$doctor_repo/tests/doctor.sh" 2>&1)
-status=$?
-set -e
-[ "$status" -ne 0 ] || fail '不十分な Herdr agent 観測設定で doctor が成功した'
-[[ $out == *'herdr のthemeまたはagent観測設定が足りない'* ]] || fail '不十分なHerdr themeまたはagent観測設定を報告しなかった'
-
-# herdr の状態取得に失敗しても、最新版だと誤って報告しない。
-printf '#!/usr/bin/env bash\nexit 1\n' >"$tmp/unreadable-herdr"
-chmod +x "$tmp/unreadable-herdr"
-set +e
-out=$(env HOME="$tmp" HERDR_BIN="$tmp/unreadable-herdr" "$doctor_repo/tests/doctor.sh" 2>&1)
-status=$?
-set -e
-[ "$status" -eq 0 ] || fail "読めない herdr を doctor が BAD とした: $out"
-[[ $out == *'herdr の連携状態を読めない'* ]] || fail '読めない herdr を報告しなかった'
-[[ $out != *'herdr の連携は入っている分すべて最新'* ]] || fail '読めない herdr を最新と報告した'
 # 提供元の数は選択の自由であり、複数認証を必須にしない。
 mkdir -p "$tmp/model-bin"
 printf '%s\n' '#!/usr/bin/env bash' \
@@ -180,7 +161,6 @@ printf '%s\n' '{"defaultProvider":"alpha","theme":"everforest","packages":["npm:
 out=$(env -u XDG_DATA_HOME HOME="$tmp" PATH="$tmp/model-bin:$PATH" "$doctor_repo/tests/doctor.sh" 2>&1)
 [[ $out == *'管理対象のPi packagesは設定済み'* ]] || fail '管理対象のPi packageを確認しなかった'
 [[ $out == *'Piはrepo管理のEverforest themeを使う'* ]] || fail 'PiのEverforest themeを確認しなかった'
-[[ $out != *'herdr-codemode'* ]] || fail '退役したherdr-codemodeを診断した'
 rm "$tmp/.pi/agent/settings.json"
 
 # canonical root は bare repository を .git から参照する。doctor は bare root や

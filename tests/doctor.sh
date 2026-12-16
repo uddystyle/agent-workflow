@@ -73,8 +73,6 @@ done
 if [ -d "$repo/home" ]; then
 	while IFS= read -r f; do
 		rel=${f#"$repo"/home/}
-		# Rex は任意配信。後段で実際に使われる設定を診断する。
-		[[ $rel != .config/rex/* ]] || continue
 		dest="$HOME/$rel"
 		if [ ! -e "$dest" ]; then
 			bad "$rel が張られていない。./install.sh を走らせる"
@@ -88,70 +86,7 @@ if [ -d "$repo/home" ]; then
 	done < <(find "$repo/home" -type f)
 fi
 
-# 3. Herdr の agent 観測に必要な表示と通知が有効か。
-# 設定の存在だけでなく、日常運用で使う値まで見る。
-herdr_config="${HERDR_DOCTOR_CONFIG:-$HOME/.config/herdr/config.toml}"
-if HERDR_CONFIG="$herdr_config" python3 - <<'PY'
-import os, re, sys
-
-def required_values(path):
-    section = ""
-    values = {}
-    with open(path, encoding="utf-8") as file:
-        for raw in file:
-            line = raw.strip()
-            if not line or line.startswith("#"):
-                continue
-            if line.startswith("[") and line.endswith("]"):
-                section = line[1:-1]
-                continue
-            match = re.match(r'([A-Za-z0-9_]+)\s*=\s*(?:"([^"]*)"|(true|false))', line)
-            if match and section in {"keys", "theme", "theme.custom", "ui", "ui.toast"}:
-                values[(section, match.group(1))] = match.group(2) or match.group(3)
-    return values
-
-try:
-    values = required_values(os.environ["HERDR_CONFIG"])
-    assert values[("keys", "navigate_workspace_down")] == "ctrl+j"
-    assert values[("keys", "navigate_workspace_up")] == "ctrl+k"
-    assert values[("keys", "next_agent")] == "prefix+ctrl+j"
-    assert values[("keys", "previous_agent")] == "prefix+ctrl+k"
-    assert values[("theme", "name")] == "terminal"
-    assert ("theme.custom", "sidebar_bg") not in values
-    assert values[("theme.custom", "active_row_bg")] == "reset"
-    assert values[("theme.custom", "selection_bg")] == "#4c3743"
-    assert ("theme.custom", "panel_bg") not in values
-    assert values[("theme.custom", "text")] == "#d3c6aa"
-    assert values[("theme.custom", "accent")] == "#a7c080"
-    assert values[("theme.custom", "surface0")] == "#1e2326"
-    assert values[("theme.custom", "surface1")] == "#374145"
-    assert values[("theme.custom", "surface_dim")] == "#15191b"
-    assert values[("theme.custom", "overlay0")] == "#7a8478"
-    assert values[("theme.custom", "overlay1")] == "#859289"
-    assert values[("theme.custom", "subtext0")] == "#9da9a0"
-    assert values[("theme.custom", "mauve")] == "#d699b6"
-    assert values[("theme.custom", "green")] == "#a7c080"
-    assert values[("theme.custom", "yellow")] == "#dbbc7f"
-    assert values[("theme.custom", "red")] == "#e67e80"
-    assert values[("theme.custom", "blue")] == "#7fbbb3"
-    assert values[("theme.custom", "teal")] == "#83c092"
-    assert values[("theme.custom", "peach")] == "#e69875"
-    assert values[("ui", "pane_borders")] == "auto"
-    assert values[("ui", "pane_outer_borders")] == "true"
-    assert values[("ui", "pane_gaps")] == "true"
-    assert values[("ui", "agent_panel_sort")] == "priority"
-    assert values[("ui", "status_indicators")] == "symbols"
-    assert values[("ui.toast", "delivery")] == "herdr"
-except Exception:
-    sys.exit(1)
-PY
-then
-	ok "herdr はEverforest配色と注意順・状態記号・画面内 toastでagentを観測する"
-else
-	bad "herdr のthemeまたはagent観測設定が足りない。Everforest配色、agent_panel_sort=priority、status_indicators=symbols、ui.toast.delivery=herdrを設定する"
-fi
-
-# 4. repoが配るPi agent定義は、読む道具だけに限る。
+# 3. repoが配るPi agent定義は、読む道具だけに限る。
 agent_definitions="${PI_AGENT_DEFINITIONS_DIR:-$repo/home/.pi/agent/agents}"
 if PI_AGENT_DEFINITIONS_DIR="$agent_definitions" python3 - <<'PY'
 import os, pathlib, re, sys
@@ -181,7 +116,7 @@ else
 	bad "Pi agent定義に読む以外の道具がある。read/grep/find/lsに限る"
 fi
 
-# 5. 外部MCP serverを管理対象へ戻していないか。
+# 4. 外部MCP serverを管理対象へ戻していないか。
 mcp_config="$HOME/.pi/agent/mcp.json"
 if MCP_CONFIG="$mcp_config" python3 - <<'PY'
 import json, os, pathlib, sys
@@ -204,7 +139,7 @@ else
 	bad "外部MCP serverが設定されているか、MCPの安全側設定が足りない"
 fi
 
-# 6. 管理下の置き場に、切れた symlink が無いか
+# 5. 管理下の置き場に、切れた symlink が無いか
 broken=0
 for dir in "$agents"; do
 	[ -d "$dir" ] || continue
@@ -217,24 +152,7 @@ for dir in "$agents"; do
 done
 [ "$broken" -eq 0 ] && ok "管理下の置き場に切れた symlink は無い"
 
-# 7. 道具の連携フックが本体の版に追いついているか
-herdr_cmd="${HERDR_BIN:-herdr}"
-if command -v "$herdr_cmd" >/dev/null 2>&1; then
-	if integration_status=$("$herdr_cmd" integration status 2>&1); then
-		outdated=$(printf '%s\n' "$integration_status" | grep -c 'outdated' || true)
-		if [ "$outdated" -eq 0 ]; then
-			ok "herdr の連携は入っている分すべて最新"
-		else
-			warn "herdr の連携が $outdated 件古い。herdr integration status で見る"
-		fi
-	else
-		warn "herdr の連携状態を読めない。herdr integration status を直接実行して見る"
-	fi
-else
-	skip "herdr（入っていない）"
-fi
-
-# 8. 設定された提供元のうち、認証済みを1つ以上確認できるか。
+# 6. 設定された提供元のうち、認証済みを1つ以上確認できるか。
 #    D-15 は観点とモデルの選択を分ける方針であり、複数提供元の認証は必須ではない。
 if command -v pi >/dev/null 2>&1 && [ -r "$HOME/.pi/agent/settings.json" ]; then
 	ready=0
@@ -261,7 +179,7 @@ else
 	skip "pi（入っていない）"
 fi
 
-# 9. default provider/modelが、Piの利用可能model一覧に存在するか。
+# 7. default provider/modelが、Piの利用可能model一覧に存在するか。
 #    inference requestや認証操作はせず、pi --list-modelsだけを読む。
 pi_settings="$HOME/.pi/agent/settings.json"
 if command -v pi >/dev/null 2>&1 && [ -r "$pi_settings" ]; then
@@ -318,7 +236,7 @@ else
 	skip "Pi default provider/model（piまたはsettingsが無い）"
 fi
 
-# 10. 管理対象のPi packagesがsettingsへ入っているか。
+# 8. 管理対象のPi packagesがsettingsへ入っているか。
 pi_packages="$repo/packages/pi-packages.txt"
 pi_settings="$HOME/.pi/agent/settings.json"
 if command -v pi >/dev/null 2>&1 && [ -r "$pi_settings" ] && [ -r "$pi_packages" ]; then
@@ -348,7 +266,7 @@ else
 	skip "Pi package設定（pi、settings、またはmanifestが無い）"
 fi
 
-# 11. Piがrepo管理のEverforest themeを選んでいるか。
+# 9. Piがrepo管理のEverforest themeを選んでいるか。
 pi_theme="$HOME/.pi/agent/themes/everforest.json"
 if [ -r "$pi_settings" ] && [ -r "$pi_theme" ]; then
 	if PI_SETTINGS_FILE="$pi_settings" PI_THEME_FILE="$pi_theme" python3 - <<'PY'
@@ -380,7 +298,7 @@ else
 	skip "Pi Everforest theme（themeまたはsettingsが無い）"
 fi
 
-# 12. ローカルの main が origin より先行していないか
+# 10. ローカルの main が origin より先行していないか
 #    🔴 worktree は origin から分岐する。溜めると古い土台で作業が始まる。
 if git -C "$repo" rev-parse --verify origin/main >/dev/null 2>&1; then
 	ahead=$(git -C "$repo" rev-list --count origin/main..main 2>/dev/null || echo 0)
@@ -393,22 +311,7 @@ else
 	skip "origin/main（まだ無い）"
 fi
 
-# 13. document review skill が呼ぶ standalone command があるか
-#     Herdr plugin 内の binary は PATH に出ないため、skill だけ届いてもreviewを開始できない。
-plannotator_bin="${PLANNOTATOR_TUI_BIN:-}"
-if [ -n "$plannotator_bin" ]; then
-	if [ -x "$plannotator_bin" ]; then
-		ok "plannotator-tui は agent から呼べる"
-	else
-		bad "plannotator-tui を実行できない。./dot init を行う"
-	fi
-elif command -v plannotator-tui >/dev/null 2>&1; then
-	ok "plannotator-tui は agent から呼べる"
-else
-	bad "plannotator-tui を実行できない。./dot init を行う"
-fi
-
-# 14. Brewfile の依存が導入済みか。古い版も導入済みとして扱う。
+# 11. Brewfile の依存が導入済みか。古い版も導入済みとして扱う。
 brewfile="$repo/packages/Brewfile"
 if command -v brew >/dev/null 2>&1; then
 	if brew_check=$(HOMEBREW_NO_AUTO_UPDATE=1 brew bundle check --no-upgrade --verbose --file="$brewfile" 2>&1); then
@@ -421,16 +324,16 @@ else
 	skip "Brewfile の依存（brew が無い）"
 fi
 
-# 15. Rex は任意。config check は CLI 内で読み込むだけで reload はしない。
+# 12. Rex。config check は CLI 内で読み込むだけで reload はしない。
 # CLI の探し方は dot と共有する。canonical root の正本ではなく、このスクリプトの隣の lib を読む。
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/lib/rex-cli.sh"
-rex_app="${REX_APP_PATH:-/Applications/Rex Beta.app}"
+rex_app="${REX_APP_PATH:-/Applications/Rex.app}"
 find_rex_cli || true
 rex_cli=$REX_CLI
 if [ -d "$rex_app" ]; then
-	ok "Rex Beta アプリは導入済み"
+	ok "Rex アプリは導入済み"
 else
-	skip "Rex Beta アプリ（見つからない）"
+	warn "Rex アプリが見つからない。Rex を入れる"
 fi
 if [ -n "$rex_cli" ]; then
 	ok "Rex CLI は実行できる"
@@ -457,14 +360,14 @@ else
 	warn "Rex 設定を読み込めない。rex config check で確認する"
 fi
 
-# 16. Rex の端末定義（xterm-rex と SSH の守り）。rex terminfo status は読むだけ。
+# 13. Rex の端末定義（xterm-rex と SSH の守り）。rex terminfo status は読むだけ。
 #     動いている Rex サーバーは起動時の環境で TERM を決めるので、設定後の初回は Rex の再起動で効く。
 if [ -z "$rex_cli" ]; then
 	skip "Rex の端末定義（CLI が無い）"
 elif "$rex_cli" terminfo status 2>/dev/null | grep -q '^Ready:'; then
 	ok "Rex の端末定義と SSH の守りは設定済み"
 else
-	warn "Rex の端末定義が無い。DOT_WITH_REX=1 ./dot stow で設定する"
+	warn "Rex の端末定義が無い。./dot stow で設定する"
 fi
 
 printf '\n通った %s / 気になる %s / 壊れている %s\n' "$ok_count" "$warn_count" "$bad_count"

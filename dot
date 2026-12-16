@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 参考先の init / update / doctor / stow。Herdr＋Pi が既定、Rex 設定は任意。
+# 参考先の init / update / doctor / stow。Rex＋Pi を揃える。
 set -euo pipefail
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 usage() { printf 'Usage: ./dot {init|update|stow|doctor|worktrees}\n'; }
@@ -32,10 +32,9 @@ stow_config() {
  setup_rex_terminfo
 }
 
-# Rex を選んだときだけ、Rex 専用の端末定義（xterm-rex）と SSH の守りを入れる。
+# Rex 専用の端末定義（xterm-rex）と SSH の守りを入れる。
 # どちらもマシンのパスを持つので Stow ではなく Rex が書く。~/.ssh/config に Include が1行足される。
 setup_rex_terminfo() {
- [ "${DOT_WITH_REX:-}" = 1 ] || return 0
  . "$repo/lib/rex-cli.sh"
  find_rex_cli || { printf 'SKIP Rex の端末定義（rex CLI が無い）\n'; return 0; }
  if "$REX_CLI" terminfo status 2>/dev/null | grep -q '^Ready:'; then
@@ -48,10 +47,10 @@ setup_rex_terminfo() {
  fi
 }
 
-# Rex を選んだときだけ、アプリ設定を defaults に書く。Rex は起動時に読むので再起動は利用者が行う。
+# Rex のアプリ設定を defaults に書く。Rex は起動時に読むので再起動は利用者が行う。
 apply_rex_app_settings() {
  local conf="$repo/home/.config/rex/macos-defaults.conf" key type value extra
- [ "${DOT_WITH_REX:-}" = 1 ] && [ -r "$conf" ] || return 0
+ [ -r "$conf" ] || return 0
  command -v defaults >/dev/null 2>&1 || { printf 'SKIP Rex アプリ設定（defaults が無い）\n'; return 0; }
  while read -r key type value extra || [ -n "$key" ]; do
   case "$key" in ''|'#'*) continue ;; esac
@@ -63,10 +62,6 @@ apply_rex_app_settings() {
   defaults write com.superlogical.rex "$key" "-$type" "$value"
  done <"$conf"
  printf 'Rex アプリ設定を書いた。Rex を再起動すると反映される\n'
-}
-
-trust_brew_formulae() {
- brew trust --formula plannotator/tap/plannotator-tui
 }
 
 pi_package_configured() {
@@ -102,18 +97,6 @@ ensure_pi_packages() {
  done <"$repo/packages/pi-packages.txt"
 }
 
-integrations() {
- need herdr
- local source
- while IFS= read -r source || [ -n "$source" ]; do
-  source=${source%%#*}
-  source=${source//[[:space:]]/}
-  [ -n "$source" ] || continue
-  herdr plugin install "$source" --yes
- done <"$repo/home/.config/herdr/plugins.txt"
- # 動いている session を変更・再起動しない。reload は利用者が行う。
-}
-
 case "${1:-help}" in
  help|--help|-h) usage ;;
  init|update|stow|doctor|worktrees)
@@ -122,7 +105,6 @@ case "${1:-help}" in
    init)
     # Homebrew 自体の bootstrap は https://brew.sh/ の手順で行う。
     need brew
-    trust_brew_formulae
     brew bundle install --no-upgrade --file="$repo/packages/Brewfile"
     need npm
     if ! command -v pi >/dev/null 2>&1; then
@@ -130,19 +112,16 @@ case "${1:-help}" in
     fi
     ensure_pi_packages
     stow_config
-    integrations
     ;;
    update)
     need git; need brew; need pi
     [ -z "$(git -C "$repo" status --porcelain)" ] || { printf '変更を commit または退避してから update する\n' >&2; exit 1; }
     git -C "$repo" pull --ff-only
     brew update
-    trust_brew_formulae
     brew bundle install --file="$repo/packages/Brewfile"
     ensure_pi_packages
     pi update --all
     stow_config
-    integrations
     ;;
    stow) stow_config ;;
    doctor) bash "$repo/tests/doctor.sh" ;;

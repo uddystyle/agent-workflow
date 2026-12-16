@@ -473,6 +473,8 @@ herdr agent get <名前>                              # 状態
 herdr agent read <名前> --source recent-unwrapped   # 中身
 ```
 
+Herdr は D-39 で退役した。上は当時の引き方で、Rex では `rex capture` で中身を読む。
+
 **選ばなかった案**:
 
 - **状態に「失敗」を足す** —— 道具の側の話で、こちらでは決められない。
@@ -783,3 +785,26 @@ Pi標準のcodemodeと既存のdefaultTools設定は残す。`herdr_*`への秘�
 人の依頼により、Herdrが導入した`~/.pi/agent/extensions/herdr-agent-state.ts`を
 `herdr integration uninstall pi`で撤去する。`dot init/update`からもPi連携の再導入を外す。
 Piの他のextension、秘密スキャン、Herdr本体・設定・plugin、他CLIの連携は今回の対象に含めない。
+
+## D-39 端末を Rex に一本化し、Herdr を退役する
+
+人の依頼により、端末とタブ・pane の管理を Rex だけにする。参考先 `dmmulroy/.dotfiles` も commit `89bb68c`（2026-11-25）で
+Herdr と OpenCode を外し、Rex を主にした。
+
+**外したもの**: `home/.config/herdr/`（設定と plugin 一覧）、`plannotator-tui` skill、Brewfile の `herdr`・`plannotator-tui`・
+`plannotator/tap`・使われていなかった `dmmulroy/tap`、`dot` の `brew trust` と `herdr plugin install`、doctor の Herdr 配色・連携・
+plannotator 診断、秘密スキャンの `herdr_*` 走査、Herdr の runtime state を Stow から除く処理と専用検査。
+`install.sh` は repo が張った Herdr 設定 link と退役 skill link だけを外す。`~/.config/herdr` の session・log・plugin は Herdr 自身の
+ものなので残し、Homebrew の `herdr`・`plannotator-tui` のアンインストールも人が行う。
+
+**変えたもの**: `DOT_WITH_REX` の切替を廃止し、`dot stow` が常に Rex 設定を張り、アプリ設定と端末定義を入れる。
+doctor は Rex アプリが無ければ警告する。Rex の既定のアプリ名は `Rex Beta.app` から `Rex.app` へ変わったので、探し先を合わせた。
+
+**理由**: 日常は Rex で動いており（`TERM_PROGRAM=rex`）、Herdr は 10/30 以降起動していなかった。Herdr 向けの設定・診断・
+plugin 同期を保守し続ける用途が無い。Rex の内側で Pi が必要とする連携は `rex-session.ts` と `rex-run-close-on-success` が持つ。
+
+**代償**: plannotator による文書レビュー（Herdr の pane で開く）の入口が無くなる。必要になったら Rex で開ける形を探す。
+`.plannotator/config.json` は plannotator 本体の設定なので残す。
+
+D-7 の「その後」、D-19 の引き方、D-28・D-29 の Herdr 部分、D-31 は Herdr 前提の履歴であり、Rex での手順として読まない。
+D-19 の規律（状態でなく出力で確かめる）自体は維持し、Rex では `rex capture` で出力を読む。

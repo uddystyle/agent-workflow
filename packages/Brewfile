@@ -1,10 +1,7 @@
-# Herdr＋Pi の実行・配信に必要なものだけ。シェル・エディタは変更しない。
-tap "dmmulroy/tap"
-tap "plannotator/tap"
+# Rex＋Pi の実行・配信に必要なものだけ。シェル・エディタは変更しない。
+# Rex 本体は Homebrew に無く、アプリ自身の更新機能で入れる。
 brew "git"
-brew "herdr"
 brew "jq"
 brew "node"
-brew "plannotator-tui"
 brew "python@3.14"
 brew "stow"
