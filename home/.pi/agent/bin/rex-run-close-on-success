@@ -5,7 +5,9 @@ if [[ $# -lt 3 || -z $1 || $2 != -- ]]; then
   printf '使い方: rex-run-close-on-success <名前> -- <コマンド> [引数...]\n' >&2
   exit 2
 fi
-: "${REX_SESSION:?Rex セッション内で実行してください}"
+: "${REX_SESSION:=${REX_BLOCK:-}}"
+# 今の Rex は REX_SESSION を渡さず REX_BLOCK だけを渡すことがある。ペインの識別子はセッションも指す。
+: "${REX_SESSION:?Rex の中（REX_SESSION か REX_BLOCK がある）で実行してください}"
 label=$1
 shift 2
 

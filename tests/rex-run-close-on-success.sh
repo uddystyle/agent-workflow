@@ -33,7 +33,12 @@ set +e; env REX_RUN_STATUS=3 REX_SESSION=s1 "$script" build -- false >/dev/null 
 [ "$status" -eq 3 ] || fail "失敗の終了コードを返さなかった: $status"
 ! grep -q '^window close' "$CALL_LOG" || fail '失敗したタブを閉じた'
 
-set +e; env -u REX_SESSION "$script" build -- true >/dev/null 2>&1; status=$?; set -e
+: >"$CALL_LOG"
+env -u REX_SESSION REX_BLOCK=b1 "$script" build -- true >/dev/null 2>&1 || fail 'REX_BLOCK だけの実行を失敗とした'
+grep -qx 'run -s b1 --label build --keep-open --focus=false --json --wait -- true' "$CALL_LOG" || fail 'REX_BLOCK でセッションを指さなかった'
+grep -qx 'window close -s b1 window:0a1b' "$CALL_LOG" || fail 'REX_BLOCK だけのときタブを閉じなかった'
+
+set +e; env -u REX_SESSION -u REX_BLOCK "$script" build -- true >/dev/null 2>&1; status=$?; set -e
 [ "$status" -ne 0 ] || fail 'Rex の外で成功した'
 set +e; env REX_SESSION=s1 "$script" build true >/dev/null 2>&1; status=$?; set -e
 [ "$status" -eq 2 ] || fail '引数の誤りを拒まなかった'

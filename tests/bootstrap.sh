@@ -70,7 +70,8 @@ PY
 run stow >/dev/null
 ! grep -Eq '^(brew|pi) ' "$CALL_LOG" || fail 'stow installed or updated dependencies'
 grep -qx 'defaults write com.superlogical.rex Workspace.showsKeySequenceHints -bool true' "$CALL_LOG" || fail 'Rex key sequence hints not written'
-[ "$(grep -c '^defaults ' "$CALL_LOG")" -eq 1 ] || fail 'unexpected Rex app settings written'
+grep -qx 'defaults write com.superlogical.rex Workspace.showsProgramActivityNotifications -bool true' "$CALL_LOG" || fail 'Rex activity notifications not written'
+[ "$(grep -c '^defaults ' "$CALL_LOG")" -eq 2 ] || fail 'unexpected Rex app settings written'
 grep -qx 'rex terminfo setup' "$CALL_LOG" || fail 'Rex terminfo not set up when missing'
 : >"$CALL_LOG"
 REX_TERMINFO_READY=1 run stow >/dev/null

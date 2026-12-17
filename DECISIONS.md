@@ -808,3 +808,14 @@ plugin 同期を保守し続ける用途が無い。Rex の内側で Pi が必�
 
 D-7 の「その後」、D-19 の引き方、D-28・D-29 の Herdr 部分、D-31 は Herdr 前提の履歴であり、Rex での手順として読まない。
 D-19 の規律（状態でなく出力で確かめる）自体は維持し、Rex では `rex capture` で出力を読む。
+
+## D-40 Rex と Pi のつなぎ目を、今の Rex の振る舞いに合わせる
+
+**変えたもの**: `rex-run-close-on-success` は `REX_SESSION` が無ければ `REX_BLOCK` でセッションを指す。
+`init.lua` に Pi の再開の規則を足す。Rex アプリの通知の設定（`showsProgramActivityNotifications`）を `macos-defaults.conf` に書く。
+
+**理由**: 今の Rex（0.1.0-preview.25）は `REX_BLOCK` だけを渡すので、別タブ実行が毎回「Rex の中で実行してください」で落ちていた。
+Pi は再開のコマンドを知らせていたが、Rex の文書と違い Pi の既定の規則が無く（`rex config check`）、`untrusted_reason: no_rule` で戻らなかった。
+
+**採らなかったもの**: 状態の変化（`terminal.program_status_changed`）を受ける常駐の Lua。Rex アプリが同じ知らせを通知で出すので、重なる。
+別タブを閉じる処理を `terminal.child_exited` で受ける形。今の `rex run --wait` で足りる。
