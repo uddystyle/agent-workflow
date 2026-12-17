@@ -819,3 +819,6 @@ Pi は再開のコマンドを知らせていたが、Rex の文書と違い Pi 
 
 **採らなかったもの**: 状態の変化（`terminal.program_status_changed`）を受ける常駐の Lua。Rex アプリが同じ知らせを通知で出すので、重なる。
 別タブを閉じる処理を `terminal.child_exited` で受ける形。今の `rex run --wait` で足りる。
+
+**その後**: Rex 1.0.1 で Pi の規則が既定に入った（空の設定の `rex config check` に `pi (built in)` が出る）。
+`init.lua` の `resume.trust.pi` は既定と同じ中身の上書きで、Rex が規則を改めても受け取れなくなるので消した。

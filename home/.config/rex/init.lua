@@ -23,7 +23,3 @@ for _, direction in ipairs({ "left", "down", "up", "right" }) do
 end
 rex.bind("pane-resize/=", "pane.balance")
 rex.bind("pane-resize/escape", "client.mode.exit")
-
--- Pi reports its resume command (OSC 7577), but this Rex has no built-in pi rule
--- (`rex config check` lists only claude, codex, opencode), so restores skipped it.
-rex.set("resume.trust.pi", { command = { "pi", "--session", rex.match.uuid } })

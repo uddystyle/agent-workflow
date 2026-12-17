@@ -155,8 +155,8 @@ Pi は Rex のフック（`rex skill setup` が Claude Code・Codex に入れる
 システムプロンプトの `<rex>` 節に加える。案内に従い、Pi も作業に合わせて Rex のセッション名を付ける。
 Rex の中かは `REX_SESSION` か `REX_BLOCK` のどちらかで決める（今の Rex は `REX_BLOCK` だけを渡すことがある）。Rex の外では何もしない。
 
-`init.lua` は Pi の再開の規則（`resume.trust.pi`）を持つ。Pi は再開のコマンドを Rex に知らせるが、今の Rex には Pi の既定の規則が無く、
-Rex を再起動すると Pi の会話が戻らなかった。`rex block call -b "$REX_BLOCK" program_resume_records` の `trusted` で確かめる。
+Rex の再起動で Pi の会話が戻るのは、Rex 1.0.1 から入った Pi の既定の規則による（`init.lua` には持たない）。
+`rex block call -b "$REX_BLOCK" program_resume_records` の `trusted` で確かめる。
 Pi が終わった・入力待ちになったときの通知は Rex アプリの設定（`macos-defaults.conf`）で出し、常駐の Lua は置かない。
 
 1. `/skill:worktrees` で worktree を作成・再利用する。
